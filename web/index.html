@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SIREN HPC · Design Data Hub</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      /* ─────────────────────────────────────────────────────────────────────
+         SIREN 디자인 토큰 (v3)
+
+         값은 여기 한 곳에만 있다 — 렌더 차단 인라인 스크립트가 첫 페인트 전에
+         data-theme을 적용해야 해서 어차피 이 파일에 있어야 하고, 두 벌로 나누면
+         반드시 어긋난다. TS 쪽(src/theme/tokens.ts)은 var() 참조만 들고 있다.
+
+         팔레트 방향 — "정밀 계측기". CIS 설계자가 하루 종일 들여다보는 화면이라
+         채도를 낮추고 명도 단계를 촘촘히 뒀다. 강조색(--s-pr)은 인디고 계열 하나로
+         제한하고, 색으로 의미를 나르는 자리는 tier/상태 토큰에만 허용한다.
+         ───────────────────────────────────────────────────────────────────── */
+      :root {
+        /* 네이티브 폼 크롬(select 팝업, 스크롤바)을 라이트 팔레트로 그리게 한다.
+           이게 없으면 열린 <select>가 항상 OS 라이트 팝업으로 떠서, 다크 모드용
+           글자색이 밝은 배경 위에 얹혀 읽을 수 없게 된다. */
+        color-scheme: light;
+
+        /* ── 색 값의 출처 ──
+           2026-12-03부터 아래 표면·경계선·글자·강조·상태 값은 UI_Design의 SDP_WEB DNA(GUIDE 영역 4·5·6)의 hex 그대로다.
+           라이트 → 다크 대응은 같은 DNA의 생성표(dark-theme-generated.css)다. 이름(--s-*)과 용도는 예전 그대로라
+           화면 코드는 바뀌지 않는다. DNA에 대응이 없는 SIREN 고유 의미 색(tier · 캔버스 · 메모 · 수신 · 선택)은 아래에서 그대로 둔다. */
+
+        /* ── 표면 ── 뒤에서 앞으로. 앱 바탕과 본문은 흰색이고, 단차는 #FAFBFC(표 머리글) → #F3F6F8(서브 헤더·hover) → #EDF2F4(푸터·칩)다 */
+        --s-bg: #ffffff;
+        --s-sf: #ffffff;
+        --s-sf2: #fafbfc;
+        --s-sf3: #f3f6f8;
+        --s-sf4: #edf2f4;
+
+        /* ── 경계선 ── 약한 구분선 #E4E9ED · 주 구분선 #DADFE4 · 진한 #CCD1D6 */
+        --s-ln: #e4e9ed;
+        --s-ln2: #dadfe4;
+        --s-ln3: #ccd1d6;
+
+        /* ── 글자 ── 본문 #384047 · 보조 #565E66 · 연한 #767D84 · ⓘ·placeholder #90969D */
+        --s-tx: #384047;
+        --s-tx2: #565e66;
+        --s-dm: #767d84;
+        --s-dm2: #90969d;
+
+        /* 테마와 무관하게 항상 어두운 표면 — 툴팁·토스트처럼 떠 있는 칩용(DNA 툴팁: 배경 #283037 · 글자 #FAFBFC).
+           --s-tx와 달리 다크에서 뒤집히지 않는다. */
+        --s-inv: #283037;
+        --s-inv-tx: #fafbfc;
+
+        /* ── 강조 ── 주색 #3392D3(hover #2B7DB5). 선택 배경은 #F0F9FF, 옅은 테두리는 #B9DCF2다 */
+        --s-pr: #3392d3;
+        --s-pr-hover: #2b7db5;
+        --s-pr-soft: #f0f9ff;
+        --s-pr-line: #b9dcf2;
+        --s-pr-tx: #ffffff;
+
+        /* 상단바 SIREN 마크(SirenMark)·favicon 전용 — 예전엔 초록(#0c9a83) 계열이었는데,
+           강조색이 인디고 하나로 통일된 뒤로는 로고만 혼자 다른 색이라 어색했다.
+           별도 팔레트를 만들지 않고 --s-pr을 그대로 쓴다. */
+        --siren-tl: var(--s-pr);
+        --siren-tl2: var(--s-pr-soft);
+
+        /* 캔버스 선택/flow 하이라이트 전용 — 강조색(--s-pr)과 같은 계열이면 "지금 내가
+           고른 것"과 "늘 인디고인 UI"가 눈으로 구별이 안 된다. 그래서 색환에서 인디고와
+           멀리 떨어진 청록(cyan)을 따로 둔다. */
+        --s-select: #0891b2;
+        --s-select-ring: rgba(8, 145, 178, 0.35);
+
+        /* block.intent === 'received' — "내가 만든 게 아니라 밖에서 받는 것" 표시. 인디고·
+           청록과도 구별되는 자주(magenta/plum) 계열을 쓴다. */
+        --s-recv: #a23e8c;
+        --s-recv-soft: #f8ecf5;
+
+        /* ── Tier ── A→D 신뢰도 내림차순. 이 순서가 색에서 읽혀야 한다 */
+        --s-tier-a: #0e8f66;
+        --s-tier-a-soft: #e3f5ee;
+        --s-tier-b: #2563eb;
+        --s-tier-b-soft: #e6edfe;
+        --s-tier-c: #a35a06;
+        --s-tier-c-soft: #fdf0dd;
+
+        /* ── 상태 ── 성공 #22863A · 경고 #92400E(배경 #FEF3C7) · 오류 #B42318 · 정보는 주색 계열 */
+        --s-ok: #22863a;
+        --s-ok-soft: #dcfce7;
+        --s-ok-line: #bbf7d0;
+        --s-warn: #92400e;
+        --s-warn-soft: #fef3c7;
+        --s-warn-line: #fcd34d;
+        --s-danger: #b42318;
+        --s-danger-soft: #fee2e2;
+        --s-danger-line: #fecaca;
+        --s-info: #3392d3;
+        --s-info-soft: #eff6ff;
+        --s-info-line: #b9dcf2;
+        /* 진행·대기 알약(DNA 영역 4 ProgressBadge · R11) — 단색 #67A6F2 + 글자 #283037. 라이트·다크 같은 값이다(A도 테마와 무관하게 고정). */
+        --s-prog: #67a6f2;
+        --s-prog-tx: #283037;
+        /* 상태 알약 확장 톤(2026-12-08 사용자 지시 — "서로 다른 상태가 너무 같은 색이다") — 상태마다 색으로 구분되게 6톤을 더했다. 옅은 바탕 + 진한 글자(Tailwind 100/800) 또는 단색 채움.
+           orange = DNA ProgressBadge `In Approval` #E9884D · navy = DNA `Launched` #EEF4FF/#3D4A7A · block = DNA 오류 글자색 #B42318 채움 + 흰 글자(대비 7:1). 나머지(cyan·purple·pink)는 사용자 승인 예외 색(R2-3). */
+        --s-st-cyan: #cffafe;
+        --s-st-cyan-tx: #155e75;
+        --s-st-purple: #ede9fe;
+        --s-st-purple-tx: #5b21b6;
+        --s-st-pink: #f9a8d4;
+        --s-st-pink-tx: #831843;
+        --s-st-orange: #e9884d;
+        --s-st-orange-tx: #283037;
+        --s-st-navy: #eef4ff;
+        --s-st-navy-tx: #3d4a7a;
+        --s-st-block: #b42318;
+        --s-st-block-tx: #ffffff;
+
+        /* release 표에서 "이전 대비 바뀐 행" 단일 하이라이트 */
+        --s-changed: #fffbeb;
+        --s-changed-line: #fde68a;
+
+        /* ── 캔버스 ── 페이지 배경(--s-bg)과 거의 구별이 안 됐다(사용자 피드백) — 뚜렷하게
+           한 단 더 가라앉힌 톤으로 캔버스 영역 경계가 한눈에 들어오게 한다.
+           ★ --s-ln2(phase 경계 점선 색, #d2d7e5)와 너무 가까우면 view 모드에서 경계선이
+             캔버스 배경에 묻혀 안 보인다(실측 확인) — 그 색과도 뚜렷이 떨어뜨린다. */
+        --s-canvas-bg: #e4e8f3;
+        --s-canvas-grid: #d3d9e8;
+        /* 편집 중임이 한눈에 들어와야 한다 — 따뜻한 크림으로 전환한다 */
+        --s-canvas-edit-bg: #fffbf2;
+        --s-canvas-edit-grid: #efe4ce;
+        --s-canvas-edit-line: #d9a441;
+        /* Windows 스티키 노트 색상 6종 — 줄무늬 대신 단색 종이 느낌으로 (사용자 요청).
+           yellow가 예전부터 쓰던 기본색이라, 색을 아직 안 고른 메모는 이 값을 쓴다. */
+        --s-memo-yellow: #fff6b8;
+        --s-memo-yellow-line: #ecd97a;
+        --s-memo-blue: #cfe8ff;
+        --s-memo-blue-line: #9dcdf5;
+        --s-memo-green: #d7f2cf;
+        --s-memo-green-line: #a9dd9c;
+        --s-memo-pink: #ffd6e7;
+        --s-memo-pink-line: #f2a9c7;
+        --s-memo-gray: #e6e6e6;
+        --s-memo-gray-line: #c4c4c4;
+        --s-memo-purple: #e3d6fb;
+        --s-memo-purple-line: #c3a3ee;
+
+        /* ── 그림자 ── 색을 섞어 회색 대신 팔레트에 녹아들게 한다 */
+        --s-sh-xs: 0 1px 2px rgba(15, 19, 34, 0.05);
+        --s-sh-sm: 0 2px 6px rgba(15, 19, 34, 0.06), 0 1px 2px rgba(15, 19, 34, 0.04);
+        --s-sh-md: 0 6px 16px rgba(15, 19, 34, 0.08), 0 2px 5px rgba(15, 19, 34, 0.05);
+        --s-sh-lg: 0 14px 34px rgba(15, 19, 34, 0.12), 0 4px 10px rgba(15, 19, 34, 0.06);
+        --s-sh-xl: 0 28px 64px rgba(15, 19, 34, 0.2);
+        --s-backdrop: rgba(40, 48, 55, 0.52);
+        --s-ring: rgba(51, 146, 211, 0.32);
+
+        /* ── 앱 셸 푸터 · app bar 드롭다운 행 ── UI_Design SDP_WEB DNA(영역 1·5)의 hex 그대로.
+           다크 값은 같은 DNA 영역 6의 라이트→다크 대응표다. */
+        --s-ft-bg: #edf2f4;
+        --s-ft-ln: #dadfe4;
+        --s-ft-tx: #90969d;
+        --s-mn-hover: #eef4ff;
+        --s-mn-sel: #e8f0fe;
+        --s-mn-tx: #384047;
+
+        /* ── 표 · 세그먼트 (DNA 영역 3·5) ── 행 hover · 머리글 글자 · 필터 걸린 머리글(#EEF4FF, hover #DBEAFE) · 필터 요약 글자 · 요약 × hover · 남색(입력 포커스·세그먼트 선택) */
+        --s-row-hover: #f8fafc;
+        --s-th-tx: #283037;
+        --s-flt-bg: #eef4ff;
+        --s-flt-bg-hover: #dbeafe;
+        --s-flt-tx: #2452b8;
+        --s-flt-x-hover: #c7d9fa;
+        --s-nv: #3d4a7a;
+        /* 칸 안 링크 글자(DNA: #3D4A7A + 밑줄). 다크의 글자 대응값은 배경 대응값(#5163A3)과 다르다. */
+        --s-nv-tx: #3d4a7a;
+        /* 선택된 목록 줄 글자(DNA 영역 5 "선택된 내비 글자" #0077C8, 막대는 #3392D3) · 상태 알약 ok 톤 글자(#166534) ·
+           토글 스위치 꺼짐 테두리(#475569) · 테마와 무관한 흰색(이미지 받침·데이터 색 위 글자) */
+        --s-sel-tx: #0077c8;
+        --s-ok-tx: #166534;
+        --s-sw-off: #475569;
+        --s-white: #ffffff;
+      }
+
+      html[data-theme='dark'] {
+        color-scheme: dark;
+
+        /* 다크는 DNA 영역 6의 라이트 → 다크 대응(흰색 → #0D1117 · #FAFBFC → #1C2128 · #F3F6F8 → #21262D · #EDF2F4 → #161B22 …). */
+        --s-bg: #0d1117;
+        --s-sf: #0d1117;
+        --s-sf2: #1c2128;
+        --s-sf3: #21262d;
+        --s-sf4: #161b22;
+
+        --s-ln: #21262d;
+        --s-ln2: #30363d;
+        --s-ln3: #30363d;
+
+        --s-tx: #c9d1d9;
+        --s-tx2: #8b949e;
+        --s-dm: #8b949e;
+        --s-dm2: #8b949e;
+
+        --s-pr: #58a6e7;
+        --s-pr-hover: #7fb8ed;
+        --s-pr-soft: #1a384d;
+        --s-pr-line: #3d9edb;
+        --s-pr-tx: #ffffff;
+
+        --siren-tl: var(--s-pr);
+        --siren-tl2: var(--s-pr-soft);
+
+        --s-select: #22d3ee;
+        --s-select-ring: rgba(34, 211, 238, 0.4);
+
+        --s-recv: #e0a3d6;
+        --s-recv-soft: #302030;
+
+        --s-tier-a: #34d399;
+        --s-tier-a-soft: #10281f;
+        --s-tier-b: #6ea1ff;
+        --s-tier-b-soft: #121e38;
+        --s-tier-c: #f0b84e;
+        --s-tier-c-soft: #2c2210;
+
+        --s-ok: #3fb950;
+        --s-ok-soft: #1e482c;
+        --s-ok-line: #32e771;
+        --s-warn: #f19f6d;
+        --s-warn-soft: #4c421a;
+        --s-warn-line: #fbc71d;
+        --s-danger: #f85149;
+        --s-danger-soft: #4b1b1b;
+        --s-danger-line: #fb1e1e;
+        --s-info: #58a6e7;
+        --s-info-soft: #1a304d;
+        --s-info-line: #3d9edb;
+        --s-prog: #67a6f2;
+        --s-prog-tx: #283037;
+        --s-st-cyan: #0e3a45;
+        --s-st-cyan-tx: #67e8f9;
+        --s-st-purple: #2e1f5e;
+        --s-st-purple-tx: #c4b5fd;
+        --s-st-pink: #4a1a35;
+        --s-st-pink-tx: #f9a8d4;
+        --s-st-orange: #e9884d;
+        --s-st-orange-tx: #283037;
+        --s-st-navy: #1e2a4a;
+        --s-st-navy-tx: #8592c2;
+        --s-st-block: #da3633;
+        --s-st-block-tx: #ffffff;
+
+        --s-changed: #4c421a;
+        --s-changed-line: #fbcf1d;
+
+        /* view 모드 배경이 edit 모드 배경(#0e1524)과 거의 같은 톤이라 편집 진입해도
+           구별이 안 됐다(실측 확인) — 확실히 더 밝은 톤으로 띄워서 edit(짙은 남색)과
+           view(밝은 슬레이트)가 서로 다르게 읽히게 한다. */
+        --s-canvas-bg: #1e2236;
+        --s-canvas-grid: #2f3650;
+        --s-canvas-edit-bg: #0e1524;
+        --s-canvas-edit-grid: #1b2740;
+        --s-canvas-edit-line: #c78a2a;
+        --s-memo-yellow: #2e2810;
+        --s-memo-yellow-line: #5c4a1a;
+        --s-memo-blue: #122a3d;
+        --s-memo-blue-line: #2f5f86;
+        --s-memo-green: #16301a;
+        --s-memo-green-line: #3c6b3f;
+        --s-memo-pink: #3a1626;
+        --s-memo-pink-line: #7a3355;
+        --s-memo-gray: #2a2a2a;
+        --s-memo-gray-line: #4a4a4a;
+        --s-memo-purple: #241a38;
+        --s-memo-purple-line: #54407a;
+
+        --s-sh-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+        --s-sh-sm: 0 2px 8px rgba(0, 0, 0, 0.44), 0 1px 3px rgba(0, 0, 0, 0.3);
+        --s-sh-md: 0 8px 20px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.34);
+        --s-sh-lg: 0 18px 40px rgba(0, 0, 0, 0.56), 0 5px 14px rgba(0, 0, 0, 0.36);
+        --s-sh-xl: 0 32px 72px rgba(0, 0, 0, 0.62);
+        /* 다이얼로그 배경막(--s-backdrop)은 DNA가 다크에서도 변환하지 않는 색(#283037 52%)이라 라이트 값을 그대로 쓴다. */
+        --s-ring: rgba(88, 166, 231, 0.4);
+
+        --s-ft-bg: #161b22;
+        --s-ft-ln: #30363d;
+        --s-ft-tx: #8b949e;
+        --s-mn-hover: #1a2c4d;
+        --s-mn-sel: #1c2d4a;
+        --s-mn-tx: #c9d1d9;
+
+        --s-row-hover: #21262d;
+        --s-th-tx: #e6edf3;
+        --s-flt-bg: #1a2c4d;
+        --s-flt-bg-hover: #1b304b;
+        --s-flt-tx: #4775db;
+        --s-flt-x-hover: #1e2d48;
+        --s-nv: #5163a3;
+        --s-nv-tx: #8592c2;
+        --s-sel-tx: #6cb6ff;
+        --s-ok-tx: #96e8b5;
+        --s-sw-off: #5c6e87;
+      }
+
+      html,
+      body {
+        background: var(--s-bg);
+      }
+
+      a,
+      button:not(:disabled) {
+        cursor: pointer;
+      }
+      button:disabled {
+        cursor: not-allowed;
+      }
+      input,
+      textarea,
+      [contenteditable='true'] {
+        cursor: text;
+      }
+
+      /* 숫자가 자리를 지켜야 읽기 편한 곳(버전·날짜·카운트)에 붙인다. */
+      .s-tnum {
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: 'tnum' 1;
+      }
+
+      /* 모션을 끈 사용자에게는 전환을 전부 없앤다. framer-motion 쪽은
+         usePrefersReducedMotion 훅이 따로 처리하고, 여기서는 CSS 전환을 막는다. */
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+    <script>
+      // Set data-theme before first paint so there is no light->dark flash on load.
+      (function () {
+        try {
+          if (localStorage.getItem('siren-theme-mode') === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        } catch (e) {
+          /* localStorage unavailable (private mode etc.) — default to light */
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
