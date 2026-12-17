@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,7 +10,7 @@
          SIREN 디자인 토큰 (v3)
 
          값은 여기 한 곳에만 있다 — 렌더 차단 인라인 스크립트가 첫 페인트 전에
-         data-theme을 적용해야 해서 어차피 이 파일에 있어야 하고, 두 벌로 나누면
+         (OA에서는) data-theme을 적용해야 해서 어차피 이 파일에 있어야 하고, 두 벌로 나누면
          반드시 어긋난다. TS 쪽(src/theme/tokens.ts)은 var() 참조만 들고 있다.
 
          팔레트 방향 — "정밀 계측기". CIS 설계자가 하루 종일 들여다보는 화면이라
@@ -179,125 +179,7 @@
         --s-white: #ffffff;
       }
 
-      html[data-theme='dark'] {
-        color-scheme: dark;
-
-        /* 다크는 DNA 영역 6의 라이트 → 다크 대응(흰색 → #0D1117 · #FAFBFC → #1C2128 · #F3F6F8 → #21262D · #EDF2F4 → #161B22 …). */
-        --s-bg: #0d1117;
-        --s-sf: #0d1117;
-        --s-sf2: #1c2128;
-        --s-sf3: #21262d;
-        --s-sf4: #161b22;
-
-        --s-ln: #21262d;
-        --s-ln2: #30363d;
-        --s-ln3: #30363d;
-
-        --s-tx: #c9d1d9;
-        --s-tx2: #8b949e;
-        --s-dm: #8b949e;
-        --s-dm2: #8b949e;
-
-        --s-pr: #58a6e7;
-        --s-pr-hover: #7fb8ed;
-        --s-pr-soft: #1a384d;
-        --s-pr-line: #3d9edb;
-        --s-pr-tx: #ffffff;
-
-        --siren-tl: var(--s-pr);
-        --siren-tl2: var(--s-pr-soft);
-
-        --s-select: #22d3ee;
-        --s-select-ring: rgba(34, 211, 238, 0.4);
-
-        --s-recv: #e0a3d6;
-        --s-recv-soft: #302030;
-
-        --s-tier-a: #34d399;
-        --s-tier-a-soft: #10281f;
-        --s-tier-b: #6ea1ff;
-        --s-tier-b-soft: #121e38;
-        --s-tier-c: #f0b84e;
-        --s-tier-c-soft: #2c2210;
-
-        --s-ok: #3fb950;
-        --s-ok-soft: #1e482c;
-        --s-ok-line: #32e771;
-        --s-warn: #f19f6d;
-        --s-warn-soft: #4c421a;
-        --s-warn-line: #fbc71d;
-        --s-danger: #f85149;
-        --s-danger-soft: #4b1b1b;
-        --s-danger-line: #fb1e1e;
-        --s-info: #58a6e7;
-        --s-info-soft: #1a304d;
-        --s-info-line: #3d9edb;
-        --s-prog: #67a6f2;
-        --s-prog-tx: #283037;
-        --s-st-cyan: #0e3a45;
-        --s-st-cyan-tx: #67e8f9;
-        --s-st-purple: #2e1f5e;
-        --s-st-purple-tx: #c4b5fd;
-        --s-st-pink: #4a1a35;
-        --s-st-pink-tx: #f9a8d4;
-        --s-st-orange: #e9884d;
-        --s-st-orange-tx: #283037;
-        --s-st-navy: #1e2a4a;
-        --s-st-navy-tx: #8592c2;
-        --s-st-block: #da3633;
-        --s-st-block-tx: #ffffff;
-
-        --s-changed: #4c421a;
-        --s-changed-line: #fbcf1d;
-
-        /* view 모드 배경이 edit 모드 배경(#0e1524)과 거의 같은 톤이라 편집 진입해도
-           구별이 안 됐다(실측 확인) — 확실히 더 밝은 톤으로 띄워서 edit(짙은 남색)과
-           view(밝은 슬레이트)가 서로 다르게 읽히게 한다. */
-        --s-canvas-bg: #1e2236;
-        --s-canvas-grid: #2f3650;
-        --s-canvas-edit-bg: #0e1524;
-        --s-canvas-edit-grid: #1b2740;
-        --s-canvas-edit-line: #c78a2a;
-        --s-memo-yellow: #2e2810;
-        --s-memo-yellow-line: #5c4a1a;
-        --s-memo-blue: #122a3d;
-        --s-memo-blue-line: #2f5f86;
-        --s-memo-green: #16301a;
-        --s-memo-green-line: #3c6b3f;
-        --s-memo-pink: #3a1626;
-        --s-memo-pink-line: #7a3355;
-        --s-memo-gray: #2a2a2a;
-        --s-memo-gray-line: #4a4a4a;
-        --s-memo-purple: #241a38;
-        --s-memo-purple-line: #54407a;
-
-        --s-sh-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
-        --s-sh-sm: 0 2px 8px rgba(0, 0, 0, 0.44), 0 1px 3px rgba(0, 0, 0, 0.3);
-        --s-sh-md: 0 8px 20px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.34);
-        --s-sh-lg: 0 18px 40px rgba(0, 0, 0, 0.56), 0 5px 14px rgba(0, 0, 0, 0.36);
-        --s-sh-xl: 0 32px 72px rgba(0, 0, 0, 0.62);
-        /* 다이얼로그 배경막(--s-backdrop)은 DNA가 다크에서도 변환하지 않는 색(#283037 52%)이라 라이트 값을 그대로 쓴다. */
-        --s-ring: rgba(88, 166, 231, 0.4);
-
-        --s-ft-bg: #161b22;
-        --s-ft-ln: #30363d;
-        --s-ft-tx: #8b949e;
-        --s-mn-hover: #1a2c4d;
-        --s-mn-sel: #1c2d4a;
-        --s-mn-tx: #c9d1d9;
-
-        --s-row-hover: #21262d;
-        --s-th-tx: #e6edf3;
-        --s-flt-bg: #1a2c4d;
-        --s-flt-bg-hover: #1b304b;
-        --s-flt-tx: #4775db;
-        --s-flt-x-hover: #1e2d48;
-        --s-nv: #5163a3;
-        --s-nv-tx: #8592c2;
-        --s-sel-tx: #6cb6ff;
-        --s-ok-tx: #96e8b5;
-        --s-sw-off: #5c6e87;
-      }
+      /* HPC는 라이트 테마 하나만 쓴다(다크 토큰은 OA web에만 있다). */
 
       html,
       body {
@@ -336,18 +218,6 @@
         }
       }
     </style>
-    <script>
-      // Set data-theme before first paint so there is no light->dark flash on load.
-      (function () {
-        try {
-          if (localStorage.getItem('siren-theme-mode') === 'dark') {
-            document.documentElement.setAttribute('data-theme', 'dark');
-          }
-        } catch (e) {
-          /* localStorage unavailable (private mode etc.) — default to light */
-        }
-      })();
-    </script>
   </head>
   <body>
     <div id="root"></div>

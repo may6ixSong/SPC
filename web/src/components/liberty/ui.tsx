@@ -2,9 +2,7 @@ import { ReactNode, useEffect, useState } from 'react';
 import { Box, CircularProgress, Tooltip } from '@mui/material';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { INPUT_SX, LABEL_SX } from '@/components/common/FormControls';
-import { SirenButton } from '@/components/common/SirenButton';
 import { FONT_MONO, T } from '@/theme/tokens';
-import { FileBrowserDialog } from './FileBrowserDialog';
 
 /*
  * Liberty Generator 화면 부품 — OA 규격(28px 입력 · 12px · 1px #DADFE4 · 모서리 4px)을 따른다.
@@ -15,7 +13,7 @@ import { FileBrowserDialog } from './FileBrowserDialog';
 export function Info({ text }: { text: ReactNode }) {
   return (
     <Tooltip title={text} placement="top" arrow>
-      <Box component="span" tabIndex={0} aria-label="More info" sx={{ display: 'inline-grid', placeItems: 'center', color: T.dm2, cursor: 'help', '&:hover': { color: T.pr } }}>
+      <Box component="span" tabIndex={0} aria-label="설명" sx={{ display: 'inline-grid', placeItems: 'center', color: T.dm2, cursor: 'help', '&:hover': { color: T.pr } }}>
         <InfoOutlined sx={{ fontSize: 14 }} />
       </Box>
     </Tooltip>
@@ -56,7 +54,7 @@ export function TextInput({
       value={value}
       disabled={disabled}
       readOnly={!onChange}
-      placeholder={showMissing ? 'Must fill' : placeholder}
+      placeholder={showMissing ? '필수 입력' : placeholder}
       onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange?.(e.target.value)}
       sx={{
         ...INPUT_SX, ...(mono ? { fontFamily: FONT_MONO, fontSize: 11.5 } : {}), ...(width ? { width } : {}),
@@ -77,7 +75,7 @@ export function TextInput({
 export interface Opt { value: string; label: string; disabled?: boolean; star?: boolean; bold?: boolean; divider?: boolean }
 
 /** 선택 입력(네이티브 select). 추천 항목은 ★ + 초록 바탕(PyQt Step2 PDK/DBS 드롭다운과 같다). */
-export function SelectInput({ value, onChange, options, missing, placeholder = '— Select —', mono, id, disabled }: {
+export function SelectInput({ value, onChange, options, missing, placeholder = '— 선택 —', mono, id, disabled }: {
   value: string; onChange: (v: string) => void; options: Opt[]; missing?: boolean; placeholder?: string; mono?: boolean; id?: string; disabled?: boolean;
 }) {
   const showMissing = missing && !value;
@@ -98,7 +96,7 @@ export function SelectInput({ value, onChange, options, missing, placeholder = '
         '& option': { color: T.tx, background: T.sf, fontWeight: 400 },
       }}
     >
-      <option value="">{showMissing ? 'Must select' : placeholder}</option>
+      <option value="">{showMissing ? '필수 선택' : placeholder}</option>
       {options.map((o, i) => (o.divider
         ? <option key={`d${i}`} disabled>──────────────</option>
         : (
@@ -127,30 +125,10 @@ export function FormGrid({ labelWidth = 170, children, gap = '8px 12px' }: { lab
   return <Box sx={{ display: 'grid', gridTemplateColumns: `${labelWidth}px minmax(0,1fr)`, alignItems: 'center', gap }}>{children}</Box>;
 }
 
-/** 경로 입력 + Browse…(HPC 파일시스템 탐색 창) */
-export function PathInput({ value, onChange, kind, exts, missing, id, title }: {
-  value: string; onChange: (v: string) => void; kind: 'dir' | 'file'; exts?: string[]; missing?: boolean; id?: string; title?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Box sx={{ display: 'flex', gap: '6px', alignItems: 'center', width: '100%' }}>
-      <TextInput id={id} value={value} onChange={onChange} mono missing={missing} placeholder={kind === 'dir' ? '/path/to/folder' : '/path/to/file'} />
-      <SirenButton onClick={() => setOpen(true)} sx={{ flex: '0 0 auto' }}>Browse…</SirenButton>
-      {open && (
-        <FileBrowserDialog
-          title={title ?? (kind === 'dir' ? 'Select folder' : 'Select file')}
-          kind={kind}
-          exts={exts}
-          initialPath={value}
-          onClose={() => setOpen(false)}
-          onPick={(p) => { onChange(p); setOpen(false); }}
-        />
-      )}
-    </Box>
-  );
-}
+/** 경로 입력은 PathInput.tsx(자동완성·성능 처리 포함) */
+export { PathInput } from './PathInput';
 
-/** 화면 맨 아래 버튼 줄 — 왼쪽(Back · Export) / 가운데 상태 문구 / 오른쪽(Validate · Next). */
+/** 화면 맨 아래 버튼 줄 — 왼쪽(이전 · Export) / 가운데 상태 문구 / 오른쪽(Validate · 다음). */
 export function ActionBar({ left, right, status }: { left?: ReactNode; right?: ReactNode; status?: ReactNode }) {
   return (
     <Box sx={{ flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: '8px', minHeight: 48, px: '12px', borderTop: `1px solid ${T.ln}`, background: T.sf }}>

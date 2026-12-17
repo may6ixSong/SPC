@@ -11,7 +11,7 @@ const LINE_H = 18;
  * j/k · h/l · g/G · Ctrl+D/U 이동, "/" 검색 → Enter, n/N 다음/이전(끝에서 감아 돈다), q/Esc 닫기. 편집·저장은 없다.
  * 내용은 backend `GET /fs/read`(HPC 파일)로 읽는다.
  */
-export function FileViewerDialog({ path, onClose }: { path: string; onClose: () => void }) {
+export function FileViewerDialog({ projectId, path, onClose }: { projectId: string; path: string; onClose: () => void }) {
   const [file, setFile] = useState<FileContent | null>(null);
   const [cursor, setCursor] = useState(0);
   const [search, setSearch] = useState<string | null>(null);
@@ -20,7 +20,19 @@ export function FileViewerDialog({ path, onClose }: { path: string; onClose: () 
   const bodyRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { libertyApi.readFile(path).then(setFile); }, [path]);
+  useEffect(() => { libertyApi.readFile(projectId, path).then(setFile); }, [projectId, path]);
+  // 보이는 줄만 그린다(수만 줄짜리 liberty도 가볍게) — 스크롤 위치·높이만 상태로 든다
+  const [view, setView] = useState({ top: 0, h: 600 });
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return undefined;
+    let raf = 0;
+    const on = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setView({ top: el.scrollTop, h: el.clientHeight })); };
+    on();
+    el.addEventListener('scroll', on, { passive: true });
+    window.addEventListener('resize', on);
+    return () => { cancelAnimationFrame(raf); el.removeEventListener('scroll', on); window.removeEventListener('resize', on); };
+  }, [file]);
   // div 에는 autoFocus 가 먹지 않는다 — 열리자마자 키(j/k, /)를 받도록 직접 포커스한다.
   useEffect(() => { if (file) rootRef.current?.focus(); }, [file]);
   const n = file?.lines.length ?? 0;
@@ -67,15 +79,23 @@ export function FileViewerDialog({ path, onClose }: { path: string; onClose: () 
     <Dialog open onClose={onClose} maxWidth={false} PaperProps={{ sx: { width: '80vw', height: '82vh', background: '#0d1117', border: '1px solid #30363d', overflow: 'hidden' } }}>
       <Box ref={rootRef} tabIndex={0} onKeyDown={onKey} sx={{ outline: 'none', display: 'flex', flexDirection: 'column', height: '100%', color: '#c9d1d9', fontFamily: FONT_MONO, fontSize: 12 }}>
         <Box ref={bodyRef} sx={{ flex: 1, overflow: 'auto' }}>
-          {!file && <Box sx={{ p: '12px', color: '#8b949e' }}>Loading…</Box>}
-          {file?.lines.map((l, i) => (
-            <Box key={i} onClick={() => setCursor(i)} sx={{ display: 'flex', height: LINE_H, lineHeight: `${LINE_H}px`, background: i === cursor ? '#161b22' : 'transparent' }}>
-              <Box component="span" sx={{ width: 56, flex: '0 0 56px', textAlign: 'right', pr: '12px', color: i === cursor ? '#e3b341' : '#484f58', userSelect: 'none' }}>{i + 1}</Box>
-              <Box component="span" sx={{ whiteSpace: 'pre', userSelect: 'text' }}>
-                {last && l.includes(last) ? highlight(l, last) : l}
-              </Box>
-            </Box>
-          ))}
+          {!file && <Box sx={{ p: '12px', color: '#8b949e' }}>불러오는 중…</Box>}
+          {file && (() => {
+            const first = Math.max(0, Math.floor(view.top / LINE_H) - 20);
+            const last2 = Math.min(n, Math.ceil((view.top + view.h) / LINE_H) + 20);
+            const rows = [];
+            for (let i = first; i < last2; i += 1) {
+              const l = file.lines[i];
+              const on = i === cursor;
+              rows.push(
+                <div key={i} onClick={() => setCursor(i)} style={{ display: 'flex', height: LINE_H, lineHeight: `${LINE_H}px`, background: on ? '#161b22' : undefined }}>
+                  <span style={{ width: 56, flex: '0 0 56px', textAlign: 'right', paddingRight: 12, color: on ? '#e3b341' : '#484f58', userSelect: 'none' }}>{i + 1}</span>
+                  <span style={{ whiteSpace: 'pre' }}>{last && l.includes(last) ? highlight(l, last) : l}</span>
+                </div>,
+              );
+            }
+            return <div style={{ height: n * LINE_H, position: 'relative' }}><div style={{ position: 'absolute', top: first * LINE_H, left: 0, right: 0 }}>{rows}</div></div>;
+          })()}
         </Box>
         {search !== null ? (
           <Box
@@ -95,7 +115,7 @@ export function FileViewerDialog({ path, onClose }: { path: string; onClose: () 
             <Box component="span" sx={{ flex: 1, color: msg.startsWith('E') ? '#f85149' : '#8b949e' }}>{msg}</Box>
             <span>{cursor + 1},1</span>
             <span>{n ? Math.round(((cursor + 1) / n) * 100) : 0}%</span>
-            <span>q: close · /: search</span>
+            <span>q: 닫기 · /: 검색</span>
           </Box>
         )}
       </Box>
@@ -106,6 +126,6 @@ export function FileViewerDialog({ path, onClose }: { path: string; onClose: () 
 function highlight(line: string, pat: string) {
   const parts = line.split(pat);
   return parts.map((p, i) => (
-    <span key={i}>{p}{i < parts.length - 1 && <Box component="span" sx={{ background: '#e3b341', color: '#0d1117' }}>{pat}</Box>}</span>
+    <span key={i}>{p}{i < parts.length - 1 && <span style={{ background: '#e3b341', color: '#0d1117' }}>{pat}</span>}</span>
   ));
 }

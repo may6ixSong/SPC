@@ -1,47 +1,46 @@
 /**
  * Liberty Generator API — 화면은 이 객체만 부른다. USE_MOCK이면 목업, 아니면 SIREN HPC backend.
  *
- * backend 엔드포인트(초안 — HPC 개발 에이전트가 확정·구현한다, docs/liberty-generator-api.md):
- *   GET  /projects/:projectId/tools/liberty/config            → LibertyConfig | null
- *   PUT  /projects/:projectId/tools/liberty/config            ← LibertyConfig
- *   GET  /fs/list?path=                                       → { path, entries: FsEntry[] }
- *   GET  /fs/read?path=&maxLines=                             → FileContent
- *   POST /tools/liberty/validate/step1                        ← InputPaths            → Step1Result
- *   POST /tools/liberty/sweep-export                          ← {pdk_folder,dff_cell_name,lut_table,output_folder} → SweepExportResult
- *   POST /tools/liberty/ports                                 ← {port_list_file}      → PortPin[]
- *   POST /tools/liberty/validate/step2                        ← LibertyConfig         → ValidateResult
- *   POST /tools/liberty/check-dbs-pins                        ← {port_list_file, pattern} → DbsCheckResult
- *   POST /tools/liberty/validate/step3                        ← LibertyConfig         → ValidateResult
- *   POST /projects/:projectId/tools/liberty/jobs/generate     ← LibertyConfig         → Job
- *   POST /projects/:projectId/tools/liberty/jobs/convert-db   ← {lib_paths: string[]} → Job
- *   GET  /tools/liberty/jobs/:jobId                           → Job (화면이 1초마다 조회)
- * backend는 요청을 받아 liberty-gen CLI를 띄우고(검사·생성·변환은 전부 CLI), 결과 JSON을 그대로 돌려준다.
+ * 전부 과제 범위다(`/projects/:projectId/...`) — backend는 매 요청마다 "이 사용자가 이 과제의 멤버인가"를 보고
+ * 아니면 403 PROJECT_FORBIDDEN. 엔드포인트 표와 규칙: docs/liberty-generator-api.md, docs/backend-guideline.md.
+ *
+ * 화면 안의 설정 모양(LibertyConfig)은 backend로 나갈 때 **PyQt Export 형식**(pyqtFormat.ts)으로 바뀐다 —
+ * backend·DB·liberty-gen CLI는 그 형식 하나만 안다.
  */
-import { ApiEnvelope, hpcClient, USE_MOCK } from '../client';
+import { del, get, patch, post, put, USE_MOCK } from '../client';
 import { libertyMock } from '../mock/libertyMock';
+import { toPyqtPayload } from '@/lib/liberty/pyqtFormat';
 import type {
-  DbsCheckResult, FileContent, FsEntry, Job, LibertyConfig, PortPin, Step1Result, SweepExportResult, ValidateResult,
+  DbsCheckResult, FileContent, FsListResult, Job, LibertyConfig, PortPin, SavedConfigDto, SavedConfigSummary, Step1Result, SweepExportResult, ValidateResult,
 } from './types';
 
-const get = async <T,>(url: string, params?: object) => (await hpcClient.get<ApiEnvelope<T>>(url, { params })).data.data;
-const post = async <T,>(url: string, body?: unknown) => (await hpcClient.post<ApiEnvelope<T>>(url, body)).data.data;
+const base = (p: string) => `/projects/${encodeURIComponent(p)}/tools/liberty`;
 
 const http = {
-  getConfig: (projectId: string) => get<Partial<LibertyConfig> | null>(`/projects/${projectId}/tools/liberty/config`),
-  saveConfig: async (projectId: string, config: LibertyConfig) => { await hpcClient.put(`/projects/${projectId}/tools/liberty/config`, config); },
-  browse: (path: string) => get<{ path: string; entries: FsEntry[] }>('/fs/list', { path }),
-  readFile: (path: string) => get<FileContent>('/fs/read', { path, maxLines: 200_000 }),
-  validateStep1: (paths: LibertyConfig['paths']) => post<Step1Result>('/tools/liberty/validate/step1', paths),
-  exportSweep: (req: { pdk_folder: string; dff_cell_name: string; lut_table: string; output_folder: string }) =>
-    post<SweepExportResult>('/tools/liberty/sweep-export', req),
-  listPorts: (portListFile: string) => post<PortPin[]>('/tools/liberty/ports', { port_list_file: portListFile }),
-  validateStep2: (cfg: LibertyConfig) => post<ValidateResult>('/tools/liberty/validate/step2', cfg),
-  checkDbsPins: (portListFile: string, pattern: string) =>
-    post<DbsCheckResult>('/tools/liberty/check-dbs-pins', { port_list_file: portListFile, pattern }),
-  validateStep3: (cfg: LibertyConfig) => post<ValidateResult>('/tools/liberty/validate/step3', cfg),
-  startGenerate: (projectId: string, cfg: LibertyConfig) => post<Job>(`/projects/${projectId}/tools/liberty/jobs/generate`, cfg),
-  startConvertDb: (projectId: string, libPaths: string[]) => post<Job>(`/projects/${projectId}/tools/liberty/jobs/convert-db`, { lib_paths: libPaths }),
-  getJob: (id: string) => get<Job>(`/tools/liberty/jobs/${id}`),
+  /* 파일시스템 — HPC 파일 탐색 · 결과 파일 보기 */
+  browse: (p: string, path: string, signal?: AbortSignal) => get<FsListResult>(`/projects/${encodeURIComponent(p)}/fs/list`, { path, limit: 5000 }, signal),
+  readFile: (p: string, path: string) => get<FileContent>(`/projects/${encodeURIComponent(p)}/fs/read`, { path, maxLines: 200_000 }),
+
+  /* 검사 */
+  validateStep1: (p: string, paths: LibertyConfig['paths']) => post<Step1Result>(`${base(p)}/validate/step1`, paths),
+  exportSweep: (p: string, req: { pdk_folder: string; dff_cell_name: string; lut_table: string; output_folder: string }) => post<SweepExportResult>(`${base(p)}/sweep-export`, req),
+  listPorts: (p: string, portListFile: string) => post<PortPin[]>(`${base(p)}/ports`, { port_list_file: portListFile }),
+  validateStep2: (p: string, cfg: LibertyConfig) => post<ValidateResult>(`${base(p)}/validate/step2`, toPyqtPayload(cfg)),
+  checkDbsPins: (p: string, portListFile: string, pattern: string) => post<DbsCheckResult>(`${base(p)}/check-dbs-pins`, { port_list_file: portListFile, pattern }),
+  validateStep3: (p: string, cfg: LibertyConfig) => post<ValidateResult>(`${base(p)}/validate/step3`, toPyqtPayload(cfg)),
+
+  /* 저장된 config (HPC DB) */
+  listConfigs: (p: string) => get<SavedConfigSummary[]>(`${base(p)}/configs`),
+  getConfig: (p: string, id: string) => get<SavedConfigDto>(`${base(p)}/configs/${id}`),
+  createConfig: (p: string, body: { name: string; memo: string; payload: Record<string, unknown> }) => post<SavedConfigDto>(`${base(p)}/configs`, body),
+  overwriteConfig: (p: string, id: string, body: { payload: Record<string, unknown>; ifRevision: number }) => put<SavedConfigDto>(`${base(p)}/configs/${id}`, body),
+  updateConfigMeta: (p: string, id: string, body: { name: string; memo: string }) => patch<SavedConfigSummary>(`${base(p)}/configs/${id}`, body),
+  deleteConfig: (p: string, id: string) => del(`${base(p)}/configs/${id}`),
+
+  /* 실행 — Generate는 저장된 config(id + revision)로만 돈다. backend가 시작할 때 OA에 실행 기록을 남긴다. */
+  startGenerate: (p: string, body: { configId: string; configRevision: number }) => post<Job>(`${base(p)}/jobs/generate`, body),
+  startConvertDb: (p: string, body: { generateJobId: string; libPaths: string[] }) => post<Job>(`${base(p)}/jobs/convert-db`, body),
+  getJob: (p: string, jobId: string) => get<Job>(`${base(p)}/jobs/${jobId}`),
 };
 
 export type LibertyApi = typeof http;

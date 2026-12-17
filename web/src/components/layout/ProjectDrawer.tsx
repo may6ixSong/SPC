@@ -18,9 +18,9 @@ export function ProjectDrawer() {
   const { pathname } = useLocation();
   const base = `/projects/${projectId}`;
   return (
-    <SideNavFrame label="Design Data menu" title="Design Data">
-      <NavItem to={base} on={pathname === base}>Overview</NavItem>
-      <Section count={HPC_TOOLS.filter((t) => t.ready).length}>Tools</Section>
+    <SideNavFrame label="Design Data 메뉴" title="Design Data">
+      <NavItem to={base} on={pathname === base}>과제 정보</NavItem>
+      <Section count={HPC_TOOLS.filter((t) => t.ready).length}>도구</Section>
       {HPC_TOOLS.filter((t) => t.ready).map((t) => (
         <NavItem
           key={t.key}
@@ -31,7 +31,7 @@ export function ProjectDrawer() {
           {t.name}
         </NavItem>
       ))}
-      <Empty>More design-data tools will be added here.</Empty>
+      <Empty>설계 데이터 도구가 여기에 추가됩니다.</Empty>
     </SideNavFrame>
   );
 }

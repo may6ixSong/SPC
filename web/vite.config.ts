@@ -16,5 +16,5 @@ export default defineConfig({
   },
   server: { port: 5174 },
   // OA web과 같은 규칙 — VITE_ 접두어 없는 API 주소도 노출한다.
-  envPrefix: ['VITE_', 'SIREN_HPC_API', 'SIREN_OA_API', 'SIREN_OA_WEB', 'ENVIRONMENT'],
+  envPrefix: ['VITE_', 'SIREN_HPC_API', 'ENVIRONMENT'],
 });

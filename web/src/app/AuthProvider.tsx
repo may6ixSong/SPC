@@ -1,25 +1,42 @@
-import { createContext, ReactNode, useContext, useMemo } from 'react';
-import { setKnoxId } from '@/api/client';
+import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+import { Box, CircularProgress } from '@mui/material';
+import { post, setAccessToken, toApiError, USE_MOCK } from '@/api/client';
+import { authMock } from '@/api/mock/authMock';
+import type { AuthTokenResponse, UserDto } from '@/api/types';
+import { T } from '@/theme/tokens';
 
 /**
- * 로그인 — 초안은 고정 사용자(.env VITE_DEV_USER)다.
- * HPC망 로그인 방식(OA ADSSO 쿠키 공유 / HPC 계정 / OA 토큰 위임)은 미정 — 정해지면 이 파일만 바꾼다.
- * OA api는 X-Knox-Id 헤더로 호출자를 식별하므로 같은 값을 HPC backend에도 실어 보낸다.
+ * AuthGate — 처음 한 번 로그인하고 받은 accessToken을 이후 모든 요청에 싣는다.
+ *   - 운영: `POST /auth/sso-login`(ADSSO). 개발: `POST /auth/dev-login`({ unixId: VITE_DEV_USER }).
+ *   - UserDto의 이름·부서는 **화면 표시용으로만** 들고 있다. HPC DB에는 userId만 저장한다.
  */
-export interface HpcUser { knoxId: string; name: string; department: string }
+const Ctx = createContext<UserDto | null>(null);
 
-const Ctx = createContext<HpcUser | null>(null);
+async function login(): Promise<AuthTokenResponse> {
+  if (USE_MOCK) return authMock.login();
+  const dev = import.meta.env.VITE_DEV_USER;
+  return dev ? post<AuthTokenResponse>('/auth/dev-login', { unixId: dev }) : post<AuthTokenResponse>('/auth/sso-login');
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const user = useMemo<HpcUser>(() => {
-    const knoxId = import.meta.env.VITE_DEV_USER || 'sdp.op';
-    setKnoxId(knoxId);
-    return { knoxId, name: knoxId === 'sdp.op' ? 'Doyun Kim' : knoxId, department: 'Analog Design' };
+  const [user, setUser] = useState<UserDto | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    login()
+      .then((r) => { setAccessToken(r.accessToken); setUser(r.user); })
+      .catch((e) => setError(toApiError(e).message));
   }, []);
+  if (!user) {
+    return (
+      <Box sx={{ height: '100%', display: 'grid', placeItems: 'center', color: error ? T.danger : T.dm, fontSize: 13 }}>
+        {error ? `로그인하지 못했습니다 — ${error}` : <Box sx={{ display: 'flex', gap: '8px', alignItems: 'center' }}><CircularProgress size={16} />로그인 중…</Box>}
+      </Box>
+    );
+  }
   return <Ctx.Provider value={user}>{children}</Ctx.Provider>;
 }
 
-export function useAuth(): HpcUser {
+export function useAuth(): UserDto {
   const u = useContext(Ctx);
   if (!u) throw new Error('useAuth must be used within AuthProvider');
   return u;

@@ -18,32 +18,32 @@ export function SerialLayoutEditor({ pin, portPins, layout, onChange }: {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '8px', p: '10px', border: `1px solid ${T.ln}`, borderRadius: '4px', background: T.sf2 }}>
       <Box sx={{ display: 'grid', gridTemplateColumns: '190px minmax(0,1fr)', alignItems: 'start', gap: '8px' }}>
-        <FieldLabel info="Wildcard: '*' matches digits only (RD_EN_* → RD_EN_0 … RD_EN_15). Bus name: the bus is sliced evenly per cluster (CSEL → CSEL[15:0], CSEL[31:16] …).">Related Pin (wildcard or bus)</FieldLabel>
+        <FieldLabel info="와일드카드: '*'는 숫자만 맞춥니다(RD_EN_* → RD_EN_0 … RD_EN_15). bus 이름: cluster마다 bus를 고르게 자릅니다(CSEL → CSEL[15:0], CSEL[31:16] …).">Related Pin (와일드카드 또는 bus)</FieldLabel>
         <Box>
-          <TextInput value={layout.related_wildcard} onChange={(v) => set('related_wildcard', v)} mono placeholder="e.g. RD_EN_* or CSEL" />
+          <TextInput value={layout.related_wildcard} onChange={(v) => set('related_wildcard', v)} mono placeholder="예: RD_EN_* 또는 CSEL" />
           {r.relatedNames.length > 0 && (
             <Box sx={{ mt: '4px', fontFamily: FONT_MONO, fontSize: 11, color: T.tx2, lineHeight: '16px' }}>
-              {r.relatedMode === 'bus' ? 'Slices: ' : 'Matched: '}
+              {r.relatedMode === 'bus' ? '나눔: ' : '매치: '}
               {r.relatedNames.length <= 4 ? r.relatedNames.join(', ') : `${r.relatedNames.slice(0, 2).join(', ')} … ${r.relatedNames.slice(-1)[0]}`}
               <Box component="span" sx={{ color: T.dm }}> ({r.relatedNames.length})</Box>
             </Box>
           )}
         </Box>
-        <FieldLabel info="Left / Right: one cluster each (0 = none). Center: size of one repeated cluster — (Bits − Left − Right) must divide evenly.">Cluster size</FieldLabel>
+        <FieldLabel info="Left / Right: 각 cluster 1개(0 = 없음). Center: 반복되는 cluster 1개의 크기 — (Bits − Left − Right)가 나누어떨어져야 합니다.">Cluster 크기</FieldLabel>
         <Box sx={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
           {(['left', 'center', 'right'] as const).map((k) => (
             <Box key={k} sx={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Box component="span" sx={{ fontSize: 11.5, color: T.tx2 }}>{k === 'center' ? 'Center (each)' : k[0].toUpperCase() + k.slice(1)}</Box>
+              <Box component="span" sx={{ fontSize: 11.5, color: T.tx2 }}>{k === 'center' ? 'Center (각)' : k[0].toUpperCase() + k.slice(1)}</Box>
               <TextInput value={layout[k]} onChange={(v) => set(k, v)} error={!!r.fieldErrors[k]} width={84} />
             </Box>
           ))}
         </Box>
-        <FieldLabel>Related Pin of cluster #1</FieldLabel>
+        <FieldLabel>cluster #1의 Related Pin</FieldLabel>
         <Box sx={{ display: 'flex', gap: '16px', minHeight: 28, alignItems: 'center' }}>
           {(['first', 'last'] as const).map((v) => (
             <Box key={v} component="label" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: 12, cursor: 'pointer' }}>
               <Box component="input" type="radio" name={`first-${pin.name}`} checked={layout.first === v} onChange={() => set('first', v)} sx={{ m: 0, accentColor: T.pr }} />
-              {v === 'first' ? 'First matched pin' : 'Last matched pin'}
+              {v === 'first' ? '매치된 첫 pin' : '매치된 마지막 pin'}
             </Box>
           ))}
         </Box>
@@ -68,7 +68,7 @@ export function SerialLayoutEditor({ pin, portPins, layout, onChange }: {
 /** 직사각형 그림 — 칸 폭은 bit 크기에 비례, Left/Right 경계 실선, Center 안은 점선, 나머지는 빨간 칸 */
 function ClusterBar({ r, bits }: { r: ReturnType<typeof computeSerial>; bits: number }) {
   if (!r.clusters.length) {
-    return <Box sx={{ height: 34, border: `1px dashed ${T.ln3}`, borderRadius: '2px', display: 'grid', placeItems: 'center', fontSize: 11, color: T.dm }}>Enter Left / Center / Right to see the layout</Box>;
+    return <Box sx={{ height: 34, border: `1px dashed ${T.ln3}`, borderRadius: '2px', display: 'grid', placeItems: 'center', fontSize: 11, color: T.dm }}>Left / Center / Right를 입력하면 배치가 보입니다</Box>;
   }
   const rightIdx = r.clusters.findIndex((c) => c.area === 'Right');
   const showEvery = Math.ceil(r.clusters.length / 24);
@@ -112,7 +112,7 @@ function PreviewTable({ clusters }: { clusters: ReturnType<typeof computeSerial>
   const td = { px: '8px', height: 24, borderBottom: `1px solid ${T.ln}`, fontFamily: FONT_MONO, fontSize: 11 };
   return (
     <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', background: T.sf, border: `1px solid ${T.ln2}` }}>
-      <thead><tr>{['#', 'Area', 'Bits', 'DBS output pin bits', 'Related Pin'].map((h) => <Box component="th" key={h} sx={th}>{h}</Box>)}</tr></thead>
+      <thead><tr>{['#', '영역', 'Bits', 'DBS output pin bits', 'Related Pin'].map((h) => <Box component="th" key={h} sx={th}>{h}</Box>)}</tr></thead>
       <tbody>
         {rows.map((c, i) => (c ? (
           <tr key={c.index}>
@@ -123,7 +123,7 @@ function PreviewTable({ clusters }: { clusters: ReturnType<typeof computeSerial>
             <Box component="td" sx={{ ...td, color: c.related ? T.tx : T.dm }}>{c.related ?? '—'}</Box>
           </tr>
         ) : (
-          <tr key={`gap${i}`}><Box component="td" colSpan={5} sx={{ ...td, textAlign: 'center', color: T.dm }}>⋮ {clusters.length - 5} more</Box></tr>
+          <tr key={`gap${i}`}><Box component="td" colSpan={5} sx={{ ...td, textAlign: 'center', color: T.dm }}>⋮ {clusters.length - 5}개 더</Box></tr>
         )))}
       </tbody>
     </Box>

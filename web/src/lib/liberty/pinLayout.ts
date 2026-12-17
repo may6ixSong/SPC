@@ -63,9 +63,9 @@ function computeLayout(base: string, bits: number, lsb0: number, layout: SerialL
   const left = toInt(layout.left);
   const center = toInt(layout.center);
   const right = toInt(layout.right);
-  if (left === null || left < 0) r.fieldErrors.left = 'Left must be a whole number (0 or more).';
-  if (right === null || right < 0) r.fieldErrors.right = 'Right must be a whole number (0 or more).';
-  if (center === null || center <= 0) r.fieldErrors.center = 'Center must be a positive whole number.';
+  if (left === null || left < 0) r.fieldErrors.left = 'Left는 0 이상의 정수여야 합니다.';
+  if (right === null || right < 0) r.fieldErrors.right = 'Right는 0 이상의 정수여야 합니다.';
+  if (center === null || center <= 0) r.fieldErrors.center = 'Center는 1 이상의 정수여야 합니다.';
   if (Object.keys(r.fieldErrors).length) { r.errors = Object.values(r.fieldErrors) as string[]; return r; }
   const L = left as number; const C = center as number; const R = right as number;
   const rest = bits - L - R;
@@ -91,13 +91,13 @@ function computeLayout(base: string, bits: number, lsb0: number, layout: SerialL
     const msg = `Center area ${rest} bit (= ${bits} - ${L} - ${R}) is not divisible by ${C} (remainder ${r.remainder}).`;
     r.fieldErrors.center = msg; r.errors.push(msg);
   }
-  if (!r.clusters.length) r.errors.push('No cluster - enter Left / Center / Right sizes.');
+  if (!r.clusters.length) r.errors.push('cluster가 없습니다 — Left / Center / Right 크기를 입력하세요.');
   if (matched) {
     const ordered = layout.first === 'last' ? [...matched].reverse() : matched;
     r.clusters.forEach((c, i) => { c.related = ordered[i] ?? null; });
-    if (!matched.length) r.errors.push('The Related Pin wildcard matched no PORT pins.');
+    if (!matched.length) r.errors.push('Related Pin 와일드카드에 맞는 PORT pin이 없습니다.');
     else if (r.clusters.length && matched.length !== r.clusters.length) {
-      r.errors.push(`${r.clusters.length} cluster(s) but ${matched.length} Related Pin(s) matched - they must be the same count.`);
+      r.errors.push(`cluster는 ${r.clusters.length}개인데 매치된 Related Pin은 ${matched.length}개입니다 — 개수가 같아야 합니다.`);
     }
   }
   return r;
@@ -116,11 +116,11 @@ export function computeSerial(pin: { name: string; bits: number; lsb: number }, 
   const sizing = { ...computeLayout(base, pin.bits, pin.lsb, layout, null), relatedMode: 'bus' as const };
   const bus = portPins.find((p) => stripRange(p.name) === pattern);
   let err: string | null = null;
-  if (!bus) err = `'${pattern}' is not a PORT pin in the Port List (use a bus name such as 'CSEL', or a wildcard with '*').`;
-  else if (bus.bits <= 1) err = `'${bus.name}' has only 1 bit - it cannot be sliced per cluster.`;
+  if (!bus) err = `'${pattern}'은(는) Port List의 PORT pin이 아닙니다('CSEL' 같은 bus 이름이나 '*' 와일드카드를 쓰세요).`;
+  else if (bus.bits <= 1) err = `'${bus.name}'은(는) 1 bit라 cluster마다 나눌 수 없습니다.`;
   const n = sizing.clusters.length;
   if (!err && n && !sizing.errors.length && bus) {
-    if (bus.bits % n) err = `Related Pin bus '${pattern}' has ${bus.bits} bits, which is not divisible by ${n} clusters (remainder ${bus.bits % n}).`;
+    if (bus.bits % n) err = `Related Pin bus '${pattern}'의 ${bus.bits} bits가 cluster ${n}개로 나누어떨어지지 않습니다(나머지 ${bus.bits % n}).`;
     else {
       const per = bus.bits / n;
       const names = Array.from({ length: n }, (_, i) => {
@@ -136,12 +136,12 @@ export function computeSerial(pin: { name: string; bits: number; lsb: number }, 
 
 /** Parallel — Related Pin Bits / Number of Col = cluster 개수, DBS pin Bits / cluster 개수 = cluster당 Bit Depth */
 export function computeParallel(pin: { bits: number; relatedBits: number | null }, numColText: string): { text: string; error: boolean } {
-  if (pin.bits <= 1) return { text: '1-bit pin - not split.', error: false };
-  if (pin.relatedBits === null) return { text: 'Related Pin bits unknown.', error: true };
+  if (pin.bits <= 1) return { text: '1-bit pin — 나누지 않습니다.', error: false };
+  if (pin.relatedBits === null) return { text: 'Related Pin의 bit 수를 알 수 없습니다.', error: true };
   const col = toInt(numColText);
-  if (col === null || col <= 0) return { text: 'Enter a positive whole number.', error: true };
-  if (pin.relatedBits % col) return { text: `Related Pin ${pin.relatedBits} bits is not divisible by ${col}.`, error: true };
+  if (col === null || col <= 0) return { text: '1 이상의 정수를 입력하세요.', error: true };
+  if (pin.relatedBits % col) return { text: `Related Pin ${pin.relatedBits} bits가 ${col}로 나누어떨어지지 않습니다.`, error: true };
   const clusters = pin.relatedBits / col;
-  if (pin.bits % clusters) return { text: `${clusters} cluster(s), but this pin's ${pin.bits} bits is not divisible by ${clusters}.`, error: true };
-  return { text: `${clusters} cluster(s) × ${pin.bits / clusters} bit each`, error: false };
+  if (pin.bits % clusters) return { text: `cluster ${clusters}개인데 이 pin의 ${pin.bits} bits가 ${clusters}로 나누어떨어지지 않습니다.`, error: true };
+  return { text: `cluster ${clusters}개 × ${pin.bits / clusters} bit`, error: false };
 }

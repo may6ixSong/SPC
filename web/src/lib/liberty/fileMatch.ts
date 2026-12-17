@@ -6,7 +6,7 @@
 
 export const CORNER_OPTIONS = ['ffg', 'ffpg', 'fsg', 'sfg', 'ssg', 'sspg', 'tt'];
 export const CORNER_CUSTOM = '__custom__';
-export const CORNER_CUSTOM_LABEL = 'Custom input';
+export const CORNER_CUSTOM_LABEL = '직접 입력';
 export const CORNER_CUSTOM_PATTERN = /^[A-Za-z0-9-]+$/;
 export const BEOL_NA = 'N/A';
 export const BEOL_OPTIONS = ['nominal', 'sigcmin', 'sigrcmin', 'sigrcmax', 'sigcmax', BEOL_NA];
@@ -159,5 +159,5 @@ export function lookingForText(e: EntryCond): string | null {
   const v = compactVoltageToken(e.voltage);
   const t = formatTemperatureToken(e.temperature);
   if (!e.corner || !v || !t) return null;
-  return `Looking for *_${e.corner}_*_${v}_${t}* ('_', voltage digit count and trailing 'c' optional; m/n both mean minus)`;
+  return `찾는 패턴 *_${e.corner}_*_${v}_${t}* ('_'·voltage 자릿수·끝의 'c'는 있어도 없어도 됨, m/n은 모두 음수)`;
 }

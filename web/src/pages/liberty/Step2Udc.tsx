@@ -13,6 +13,8 @@ import {
 } from '@/lib/liberty/fileMatch';
 import { newEntry, newId, useLiberty } from '@/store/libertyStore';
 import { FONT_MONO, T } from '@/theme/tokens';
+import { toast } from '@/store/toastStore';
+import { toApiError } from '@/api/client';
 
 const COMMON: { key: keyof CommonFields; label: string; kind: 'number' | 'text' | 'timing' }[] = [
   { key: 'area', label: 'Area', kind: 'number' },
@@ -27,7 +29,8 @@ const COMMON: { key: keyof CommonFields; label: string; kind: 'number' | 'text' 
 
 /** Step 2 — 왼쪽 Common Fields + Voltage Map, 오른쪽 Liberty Settings(setting 1개 = liberty 1개). PyQt UDCView. */
 export function Step2Udc() {
-  const { config, patch, validated, setValidated, setStep, step1, projectId } = useLiberty();
+  const { config, patch, validated, setValidated, setStep, step1 } = useLiberty();
+  const projectId = useLiberty((x) => x.projectId) ?? '';
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ValidateResult | null>(null);
   const missing = useMemo(() => new Set(result?.missing ?? []), [result]);
@@ -37,11 +40,10 @@ export function Step2Udc() {
   const validate = async () => {
     setBusy(true);
     try {
-      const r = await libertyApi.validateStep2(config);
+      const r = await libertyApi.validateStep2(projectId, config);
       setResult(r);
       setValidated(2, r.ok);
-      if (r.ok && projectId) await libertyApi.saveConfig(projectId, config);
-    } finally { setBusy(false); }
+    } catch (e) { toast(toApiError(e).message, 'error'); } finally { setBusy(false); }
   };
 
   return (
@@ -49,7 +51,7 @@ export function Step2Udc() {
       <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(420px, 3fr) minmax(560px, 5fr)', gap: '12px', p: '12px' }}>
         {/* 왼쪽 열 — 따로 스크롤 */}
         <Box sx={{ minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: '12px', pr: '2px' }}>
-          <Card title="Common Fields" info="Entered once and shared by every liberty file.">
+          <Card title="Common Fields" info="한 번 입력하면 모든 liberty 파일에 똑같이 들어갑니다.">
             <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr) auto minmax(0,1fr)', alignItems: 'center', gap: '8px 10px' }}>
               {COMMON.map((f) => (
                 <Box key={f.key} sx={{ display: 'contents' }}>
@@ -82,11 +84,11 @@ export function Step2Udc() {
         <Box sx={{ minHeight: 0, display: 'flex', flexDirection: 'column', background: T.sf, border: `1px solid ${T.ln2}`, borderRadius: '4px' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', minHeight: 44, px: '12px', borderBottom: `1px solid ${T.ln}` }}>
             <Box component="h3" sx={{ m: 0, fontSize: 13, fontWeight: 700 }}>Liberty Settings</Box>
-            <Box component="span" sx={{ fontSize: 11.5, color: T.dm }}>— one setting = one liberty file</Box>
+            <Box component="span" sx={{ fontSize: 11.5, color: T.dm }}>— 설정 1개 = liberty 파일 1개</Box>
             <Box sx={{ flex: 1 }} />
-            <Box component="span" sx={{ fontSize: 12, color: T.tx2, mr: '6px' }}>{config.liberty_settings.length} liberty file(s) to generate</Box>
+            <Box component="span" sx={{ fontSize: 12, color: T.tx2, mr: '6px' }}>만들 liberty 파일 {config.liberty_settings.length}개</Box>
             <SirenButton variant="primary" onClick={() => edit((c) => ({ ...c, liberty_settings: [...c.liberty_settings, newEntry()] }))}>
-              <AddIcon sx={{ fontSize: 15 }} /> Add Liberty Setting
+              <AddIcon sx={{ fontSize: 15 }} /> Liberty 설정 추가
             </SirenButton>
           </Box>
           <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: '12px', display: 'flex', flexDirection: 'column', gap: '10px', background: T.sf2 }}>
@@ -103,29 +105,29 @@ export function Step2Udc() {
                 onRemove={() => edit((c) => ({ ...c, liberty_settings: c.liberty_settings.filter((x) => x.id !== e.id) }))}
               />
             ))}
-            {!config.liberty_settings.length && <SmallNote>No liberty setting. Add one per liberty file you want to generate.</SmallNote>}
+            {!config.liberty_settings.length && <SmallNote>liberty 설정이 없습니다. 만들 liberty 파일마다 하나씩 추가하세요.</SmallNote>}
           </Box>
         </Box>
       </Box>
       <ActionBar
-        left={<SirenButton onClick={() => setStep(1)}>Back</SirenButton>}
+        left={<SirenButton onClick={() => setStep(1)}>이전</SirenButton>}
         status={result && (
           <Box>
             {result.summary && <Box sx={{ color: result.ok ? T.ok : T.tx2 }}>{result.summary}</Box>}
             {result.ok
-              ? <Box sx={{ color: T.ok }}>The voltage map and all liberty settings passed validation.</Box>
+              ? <Box sx={{ color: T.ok }}>Voltage Map과 모든 liberty 설정이 검사를 통과했습니다.</Box>
               : result.errors.slice(0, 2).map((er) => <Box key={er} sx={{ color: T.danger }}>✗ {er}</Box>)}
-            {!result.ok && result.errors.length > 2 && <Box sx={{ color: T.danger }}>… and {result.errors.length - 2} more</Box>}
+            {!result.ok && result.errors.length > 2 && <Box sx={{ color: T.danger }}>… 외 {result.errors.length - 2}건</Box>}
           </Box>
         )}
         right={(
           <>
             <SirenButton variant="primary" onClick={validate} disabled={busy}>Validate</SirenButton>
-            <SirenButton variant="primary" disabled={!validated[2]} title={!validated[2] ? 'Run Validate first.' : undefined} onClick={() => setStep(3)}>Next</SirenButton>
+            <SirenButton variant="primary" disabled={!validated[2]} title={!validated[2] ? 'Validate를 먼저 통과하세요.' : undefined} onClick={() => setStep(3)}>다음</SirenButton>
           </>
         )}
       />
-      <BusyOverlay open={busy} text="Validating UDC settings…" />
+      <BusyOverlay open={busy} text="UDC 설정을 검사하는 중…" />
     </>
   );
 }
@@ -156,7 +158,7 @@ function VoltageMapCard({ missing, edit }: { missing: Set<string>; edit: (fn: (c
   return (
     <Card
       title="Voltage Map"
-      info="Power Type name / voltage (digital) are one per Power Type. Port List Volts that match a Power Type's digital voltage become its name (pg_pin voltage_name) and the selected condition's value (input_signal_level)."
+      info="Power Type name / voltage(digital)는 Power Type마다 하나입니다. Port List의 Volts가 어떤 Power Type의 digital voltage와 같으면 그 이름(pg_pin voltage_name)과 고른 condition의 값(input_signal_level)이 들어갑니다."
       right={(
         <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <FieldLabel>Power Type Count</FieldLabel>
@@ -169,8 +171,8 @@ function VoltageMapCard({ missing, edit }: { missing: Set<string>; edit: (fn: (c
       <Box sx={{ border: `1px solid ${T.ln}`, borderRadius: '4px', p: '10px', mb: '12px' }}>
         <Box sx={{ display: 'grid', gridTemplateColumns: '96px minmax(0,1fr) minmax(0,1fr)', gap: '6px 8px', alignItems: 'center' }}>
           <Box />
-          <FieldLabel info="voltage_name written in pg_pin (e.g. 0p80)">Power Type Name</FieldLabel>
-          <FieldLabel info="Port List Volts matched against this value (±0.001)">Voltage (digital)</FieldLabel>
+          <FieldLabel info="pg_pin에 쓰이는 voltage_name (예: 0p80)">Power Type Name</FieldLabel>
+          <FieldLabel info="Port List의 Volts를 이 값과 맞춰 봅니다(±0.001)">Voltage (digital)</FieldLabel>
           {vm.power_types.map((p, i) => (
             <Box key={i} sx={{ display: 'contents' }}>
               <Box sx={{ fontSize: 12, color: T.tx2 }}>Power Type{i + 1}</Box>
@@ -183,11 +185,11 @@ function VoltageMapCard({ missing, edit }: { missing: Set<string>; edit: (fn: (c
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', mb: '8px' }}>
         <Box sx={{ fontSize: 12.5, fontWeight: 700 }}>Voltage Conditions</Box>
-        <Box component="span" sx={{ fontSize: 11.5, color: T.dm }}>{vm.conditions.length} voltage condition(s)</Box>
+        <Box component="span" sx={{ fontSize: 11.5, color: T.dm }}>voltage condition {vm.conditions.length}개</Box>
         <Box sx={{ flex: 1 }} />
-        <SirenButton onClick={() => setFolded(Object.fromEntries(vm.conditions.map((c) => [c.id, true])))}>Collapse all</SirenButton>
+        <SirenButton onClick={() => setFolded(Object.fromEntries(vm.conditions.map((c) => [c.id, true])))}>모두 접기</SirenButton>
         <SirenButton onClick={() => edit((c) => ({ ...c, voltage_map: { ...c.voltage_map, conditions: [...c.voltage_map.conditions, { id: newId(), name: '', values: {} }] } }))}>
-          <AddIcon sx={{ fontSize: 15 }} /> Add Voltage Condition
+          <AddIcon sx={{ fontSize: 15 }} /> Voltage Condition 추가
         </SirenButton>
       </Box>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -199,10 +201,10 @@ function VoltageMapCard({ missing, edit }: { missing: Set<string>; edit: (fn: (c
                 <FoldButton open={!f} onClick={() => setFolded((x) => ({ ...x, [c.id]: !x[c.id] }))} />
                 <Box component="span" sx={{ fontSize: 11.5, color: T.dm, width: 22 }}>#{ci + 1}</Box>
                 <Box sx={{ flex: 1 }}>
-                  <TextInput value={c.name} onChange={(v) => setCond(c.id, (x) => ({ ...x, name: v }))} mono missing={missing.has(`vm.cond.${c.id}.name`)} placeholder="Condition name (e.g. BST)" />
+                  <TextInput value={c.name} onChange={(v) => setCond(c.id, (x) => ({ ...x, name: v }))} mono missing={missing.has(`vm.cond.${c.id}.name`)} placeholder="Condition 이름 (예: BST)" />
                 </Box>
                 {f && <Box component="span" sx={{ fontFamily: FONT_MONO, fontSize: 11, color: T.dm }}>{vm.power_types.map((_, i) => c.values[`type${i + 1}`] || '—').join(' / ')}</Box>}
-                <SirenButton onClick={() => edit((cfg) => ({ ...cfg, voltage_map: { ...cfg.voltage_map, conditions: cfg.voltage_map.conditions.filter((x) => x.id !== c.id) } }))}>Remove</SirenButton>
+                <SirenButton onClick={() => edit((cfg) => ({ ...cfg, voltage_map: { ...cfg.voltage_map, conditions: cfg.voltage_map.conditions.filter((x) => x.id !== c.id) } }))}>삭제</SirenButton>
               </Box>
               {!f && (
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, auto minmax(0,1fr))', gap: '6px 8px', alignItems: 'center', mt: '8px', pl: '52px' }}>
@@ -266,7 +268,7 @@ function EntryCard({ index, entry, pdkFiles, dbsFiles, conditions, missing, onCh
         <Box
           component="button"
           type="button"
-          aria-label={`Remove Liberty #${index + 1}`}
+          aria-label={`Liberty #${index + 1} 삭제`}
           onClick={() => setConfirm(true)}
           sx={{ width: 28, height: 28, display: 'grid', placeItems: 'center', border: `1px solid ${T.ln2}`, borderRadius: '4px', background: T.sf, color: T.danger, cursor: 'pointer', '&:hover': { background: T.dangerSoft, borderColor: T.dangerLine } }}
         >
@@ -296,35 +298,35 @@ function EntryCard({ index, entry, pdkFiles, dbsFiles, conditions, missing, onCh
             <SelectInput value={entry.condition} onChange={(v) => set('condition', v)} options={conditions.map((o) => ({ value: o, label: o }))} missing={m('condition')} />
           </Box>
           <Box sx={{ display: 'grid', gridTemplateColumns: '3fr 2fr', gap: '4px 10px' }}>
-            <Lbl>Primitive liberty file (PDK)</Lbl><Lbl>DBS output file (auto-mapped)</Lbl>
+            <Lbl>Primitive liberty file (PDK)</Lbl><Lbl>DBS output file (자동 매칭)</Lbl>
             <SelectInput
               value={entry.pdk_file}
               mono
               onChange={(v) => onChange({ ...entry, pdk_file: v, dbs_file: autoSelectDbs(dbsFiles, entry) || entry.dbs_file })}
               options={pdkOpts}
               missing={m('pdk_file')}
-              placeholder={pdkFiles.length ? '— Select PDK file —' : '— Validate Step 1 first —'}
+              placeholder={pdkFiles.length ? '— PDK 파일 선택 —' : '— Step 1 Validate 먼저 —'}
             />
-            <SelectInput value={entry.dbs_file} mono onChange={(v) => set('dbs_file', v)} options={dbsOpts} missing={m('dbs_file')} placeholder="— Select DBS file —" />
+            <SelectInput value={entry.dbs_file} mono onChange={(v) => set('dbs_file', v)} options={dbsOpts} missing={m('dbs_file')} placeholder="— DBS 파일 선택 —" />
           </Box>
           {looking && (
             <SmallNote tone={pdkRec.length ? 'ok' : 'warn'}>
-              {looking} - {pdkRec.length} PDK candidate(s), {dbsRec.length} DBS candidate(s).
+              {looking} — PDK 후보 {pdkRec.length}개, DBS 후보 {dbsRec.length}개
             </SmallNote>
           )}
         </Box>
       )}
       <Dialog open={confirm} onClose={() => setConfirm(false)} PaperProps={{ sx: { width: 380 } }}>
-        <Box sx={{ p: '18px 20px 8px', fontSize: 14, fontWeight: 700 }}>Remove Liberty #{index + 1}?</Box>
-        <Box sx={{ px: '20px', fontSize: 12, color: T.tx2 }}>This liberty setting will be removed.</Box>
+        <Box sx={{ p: '18px 20px 8px', fontSize: 14, fontWeight: 700 }}>Liberty #{index + 1}을(를) 삭제할까요?</Box>
+        <Box sx={{ px: '20px', fontSize: 12, color: T.tx2 }}>이 liberty 설정이 지워집니다.</Box>
         <Box
           component="form"
           onSubmit={(e: React.FormEvent) => { e.preventDefault(); setConfirm(false); onRemove(); }}
           sx={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', p: '16px 20px' }}
         >
-          <SirenButton onClick={() => setConfirm(false)}>Cancel</SirenButton>
+          <SirenButton onClick={() => setConfirm(false)}>취소</SirenButton>
           {/* Enter = Yes(PyQt 확인창과 같다) */}
-          <SirenButton type="submit" variant="primary" autoFocus sx={{ background: T.danger }}>Remove</SirenButton>
+          <SirenButton type="submit" variant="primary" autoFocus sx={{ background: T.danger }}>삭제</SirenButton>
         </Box>
       </Dialog>
     </Box>
@@ -341,7 +343,7 @@ export function FoldButton({ open, onClick }: { open: boolean; onClick: () => vo
       component="button"
       type="button"
       aria-expanded={open}
-      aria-label={open ? 'Collapse' : 'Expand'}
+      aria-label={open ? '접기' : '펼치기'}
       onClick={onClick}
       sx={{ width: 24, height: 24, flex: '0 0 24px', display: 'grid', placeItems: 'center', border: `1px solid ${T.ln2}`, borderRadius: '4px', background: T.sf, color: T.tx2, cursor: 'pointer', '&:hover': { background: T.sf3 } }}
     >

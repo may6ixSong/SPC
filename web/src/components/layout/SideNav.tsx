@@ -122,7 +122,7 @@ export function ChevronSpace() {
 }
 
 function ToggleButton({ collapsed, onClick }: { collapsed?: boolean; onClick: () => void }) {
-  const label = collapsed ? 'Expand menu' : 'Collapse menu';
+  const label = collapsed ? '메뉴 펼치기' : '메뉴 접기';
   const Icon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
     <Tooltip title={label} placement="top">

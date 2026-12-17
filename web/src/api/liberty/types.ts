@@ -75,7 +75,8 @@ export interface Constants {
 }
 
 export type DataTransferType = 'parallel' | 'serial';
-export type SerialClusterMode = 'one' | 'more';
+/** PyQt 저장값 그대로: single = "1", multi = "More than 1" */
+export type SerialClusterMode = 'single' | 'multi';
 
 export interface SerialLayout {
   related_wildcard: string;
@@ -114,6 +115,11 @@ export interface LibertyConfig {
   constants: Constants;
   pins: PinSettings;
   output_path: string;
+  /**
+   * 마지막으로 불러온 PyQt 형식 원본(파일 Import 또는 DB config). 화면이 모르는 키를 Export·저장 때 그대로 되돌려 쓰기 위한 것
+   * (lib/liberty/pyqtFormat.ts). 화면은 읽지 않는다.
+   */
+  source?: Record<string, unknown>;
 }
 
 /* ───────────────────────────── 스캔 · 검사 결과 ───────────────────────────── */
@@ -200,9 +206,28 @@ export interface GeneratedFile {
   error?: string;
 }
 
+/**
+ * OA로 보낸 실행 기록(action log)의 전송 상태. 기록은 **OA에 저장**되고 OA에서 본다(HPC는 저장하지 않는다).
+ * backend가 Generate를 받는 순간 OA에 기록을 만들고, .lib 생성이 끝나면 · .db 변환이 끝나면 같은 기록을 갱신한다.
+ */
+export interface ActionLogState {
+  status: 'pending' | 'sent' | 'failed';
+  /** OA가 돌려준 기록 id */
+  oaRunId?: string;
+  error?: string;
+  sentAt?: string;
+}
+
 export interface Job {
   id: string;
   kind: 'generate' | 'convert-db';
+  /** 어떤 저장된 config(몇 번째 revision)로 돌렸는지 — Generate는 저장된 config로만 돈다 */
+  configId: string;
+  configName: string;
+  configRevision: number;
+  /** 실행한 사람(userId만) */
+  requestedBy: string;
+  actionLog: ActionLogState;
   status: JobStatus;
   /** 0..1 */
   progress: number;
@@ -215,12 +240,46 @@ export interface Job {
   finishedAt?: string;
 }
 
+/* ───────────────────────────── 저장된 config (HPC DB) ───────────────────────────── */
+
+/**
+ * HPC DB에 과제별로 저장하는 Liberty Generator 설정. 설계 결과물(.lib/.db)은 저장하지 않는다.
+ * 사람은 userId만 저장한다(이름·부서 금지) — 화면은 과제 멤버 목록으로 이름을 풀어 보여 준다.
+ */
+export interface SavedConfigSummary {
+  id: string;
+  name: string;
+  memo: string;
+  /** 덮어쓸 때마다 1씩 오른다. 덮어쓰기 요청은 읽은 revision을 같이 보낸다(남이 먼저 고쳤으면 409 CONFIG_STALE). */
+  revision: number;
+  createdBy: string;
+  createdAt: string;
+  updatedBy: string;
+  updatedAt: string;
+  /** 이 config로 마지막 Generate한 시각·사람(없으면 null) */
+  lastGeneratedAt: string | null;
+  lastGeneratedBy: string | null;
+  generateCount: number;
+}
+
+export interface SavedConfigDto extends SavedConfigSummary {
+  /** PyQt Export와 같은 형식(lib/liberty/pyqtFormat.ts) */
+  payload: Record<string, unknown>;
+}
+
 /** 서버 파일 탐색(Browse…) — HPC 파일시스템 */
 export interface FsEntry {
   name: string;
   path: string;
   dir: boolean;
   size?: number;
+}
+
+export interface FsListResult {
+  path: string;
+  entries: FsEntry[];
+  /** 항목이 너무 많아 backend가 잘랐으면 true(limit) */
+  truncated: boolean;
 }
 
 export interface FileContent {

@@ -1,49 +1,44 @@
 import { ReactNode, useMemo, useState } from 'react';
-import { Box, Divider, InputBase, ListSubheader, Menu, MenuItem, Popover } from '@mui/material';
+import { Box, Divider, InputBase, Menu, MenuItem, Popover } from '@mui/material';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import CheckIcon from '@mui/icons-material/CheckRounded';
 import ChevronDownIcon from '@mui/icons-material/KeyboardArrowDownRounded';
-import ChevronRightIcon from '@mui/icons-material/ChevronRightRounded';
 import ArrowRightIcon from '@mui/icons-material/ArrowForwardRounded';
 import SettingsIcon from '@mui/icons-material/SettingsOutlined';
 import SearchIcon from '@mui/icons-material/SearchRounded';
 import PersonIcon from '@mui/icons-material/PersonOutlineRounded';
-import OpenInNewIcon from '@mui/icons-material/OpenInNewRounded';
 import { useAuth } from '@/app/AuthProvider';
-import { OaProject, useOaProjects } from '@/api/oaApi';
-import { useThemeMode } from '@/theme/ThemeModeContext';
+import { useProjects } from '@/api/projectApi';
+import type { ProjectSummaryDto } from '@/api/types';
 import { APP_MIN, FONT_LOGO, FONT_MONO, T } from '@/theme/tokens';
 import { SirenMark } from '@/components/common/SirenMark';
 import { Footer } from './Footer';
 import { ProjectDrawer } from './ProjectDrawer';
 import {
-  menuItemSx, menuListSx, menuPaperSx, menuRootSlotProps, NAV, NAV_BRAND_VARS, navButtonSx, navIconButtonSx, navOutlineButtonSx, navSepSx, navUtilitySx,
+  menuItemSx, menuListSx, menuPaperSx, menuRootSlotProps, NAV, NAV_BRAND_VARS, navButtonSx, navIconButtonSx, navSepSx,
 } from './appBarStyle';
-
-const OA_WEB = import.meta.env.SIREN_OA_WEB || '';
 
 /**
  * SIREN HPC app bar — OA SIREN(`SensorDesiginWorkflow/web` AppShell)과 같은 모양·같은 자리.
  *
- *   과제 밖:  [◆][SIREN][HPC]                                       [↗ SIREN OA] │ User Guide │ 👤 이름 ▾  CONFIDENTIAL
+ *   과제 밖:  [◆][SIREN][HPC]                                       👤 이름 ▾  CONFIDENTIAL
  *   과제 안:  [◆][SIREN][HPC] │ [과제 ▾] [⚙] │ Design Data            (오른쪽 같음)
  *
- * - 과제 목록은 OA에서 읽는다(OA가 정본 — HPC는 과제를 만들거나 고치지 않는다). 과제 드롭다운도 같은 목록이다.
- * - ⚙ = 이 과제의 Project Information(HPC 쪽 개요).
- * - Design Data = HPC에서 설계 data를 다루는 도구들(첫 번째: Liberty Generator). 왼쪽 메뉴가 도구 목록이다.
- * - `SIREN OA ↗` = 같은 과제를 OA SIREN에서 연다(새 탭). OA의 My Assignment 자리에 둔다.
+ * - 과제 목록은 HPC backend가 OA에서 읽어 준다(내가 멤버인 과제만). 과제 드롭다운도 같은 목록이다.
+ * - ⚙ = 이 과제의 과제 정보. Design Data = HPC 도구들(왼쪽 메뉴가 도구 목록).
+ * - OA로 가는 버튼은 두지 않는다 — HPC는 VM으로 접속하는 별도 망이라 OA 주소로 이동할 수 없다.
+ * - 사용자 가이드는 app bar가 아니라 **도구 화면마다** 둔다(도구의 "가이드" 버튼).
  */
 export function AppShell({ drawer, children }: { drawer?: false; children: ReactNode }) {
   const { projectId } = useParams<{ projectId?: string }>();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { data: projects } = useOaProjects();
-  const current = projectId ? projects?.find((p) => p._id === projectId) : undefined;
+  const { data: projects } = useProjects();
+  const current = projectId ? projects?.find((p) => p.slug === projectId) : undefined;
 
   const seg = projectId ? (pathname.split('/')[3] ?? '') : null;
   const onInfo = seg === '';
   const onTools = seg === 'tools';
-  const oaHref = OA_WEB ? `${OA_WEB}${current ? `/projects/${current._id}` : '/'}` : undefined;
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: APP_MIN.width, minHeight: APP_MIN.height, overflow: 'hidden' }}>
@@ -59,8 +54,8 @@ export function AppShell({ drawer, children }: { drawer?: false; children: React
         <Box
           component={Link}
           to="/"
-          aria-label="SIREN HPC home"
-          title="Projects"
+          aria-label="SIREN HPC 홈"
+          title="과제 목록"
           sx={{
             display: 'flex', alignItems: 'center', gap: '7px', height: '100%', px: '8px', borderRadius: '4px', flex: '0 0 auto',
             textDecoration: 'none', color: 'inherit', transition: 'background-color .15s', '&:hover': { background: NAV.hoverBg },
@@ -86,16 +81,16 @@ export function AppShell({ drawer, children }: { drawer?: false; children: React
             <ProjectMenu current={current} options={projects ?? []} onSelect={(id) => navigate(`/projects/${id}`)} />
             <Box
               component={Link}
-              to={`/projects/${current._id}`}
-              aria-label="Project Information"
-              title="Project Information"
+              to={`/projects/${current.slug}`}
+              aria-label="과제 정보"
+              title="과제 정보"
               aria-current={onInfo ? 'page' : undefined}
               sx={{ ...navIconButtonSx(onInfo), ml: '4px' }}
             >
               <SettingsIcon sx={{ fontSize: 16 }} aria-hidden />
             </Box>
             <Box sx={navSepSx} />
-            <Box component={Link} to={`/projects/${current._id}/tools/liberty`} aria-current={onTools ? 'page' : undefined} sx={navButtonSx(onTools)}>
+            <Box component={Link} to={`/projects/${current.slug}/tools/liberty`} aria-current={onTools ? 'page' : undefined} sx={navButtonSx(onTools)}>
               Design Data
             </Box>
           </>
@@ -103,20 +98,6 @@ export function AppShell({ drawer, children }: { drawer?: false; children: React
 
         <Box sx={{ flex: 1, minWidth: '12px' }} />
 
-        <Box
-          component="a"
-          href={oaHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={current ? 'Open this project in SIREN OA' : 'Open SIREN OA'}
-          sx={{ ...navOutlineButtonSx(false), mr: '4px' }}
-        >
-          <OpenInNewIcon sx={{ fontSize: 14 }} aria-hidden />
-          SIREN OA
-        </Box>
-        <Box sx={navSepSx} />
-        <Box component="button" type="button" sx={navUtilitySx} title="User Guide (coming soon)">User Guide</Box>
-        <Box sx={navSepSx} />
         <ProfileButton />
         <Box sx={{
           ml: '6px', px: '6px', py: '2px', flex: '0 0 auto', borderRadius: '2px', border: `1px solid ${NAV.sep}`, background: NAV.confBg,
@@ -150,37 +131,16 @@ function RevChip({ children, onNav = false }: { children: ReactNode; onNav?: boo
   );
 }
 
-/** app bar 과제 드롭다운 — OA와 같다: 검색 · 같은 제품의 revision들 · 그 밖의 과제 · All projects. */
-function ProjectMenu({ current, options, onSelect }: { current: OaProject; options: OaProject[]; onSelect: (id: string) => void }) {
+/** app bar 과제 드롭다운 — 검색 · 내 과제(멤버인 과제만) · 과제 목록으로. */
+function ProjectMenu({ current, options, onSelect }: { current: ProjectSummaryDto; options: ProjectSummaryDto[]; onSelect: (slug: string) => void }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [q, setQ] = useState('');
   const close = () => { setAnchor(null); setQ(''); };
-  const { same, others } = useMemo(() => {
+  const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const list = options.filter((p) => !needle || `${p.name} ${p.revision} ${p.code}`.toLowerCase().includes(needle));
-    const byRev = (a: OaProject, b: OaProject) => (b.revision ?? '').localeCompare(a.revision ?? '');
-    return {
-      same: list.filter((p) => p.name === current.name).sort(byRev),
-      others: list.filter((p) => p.name !== current.name).sort((a, b) => a.name.localeCompare(b.name) || byRev(a, b)),
-    };
-  }, [options, current.name, q]);
+    return options.filter((p) => !needle || `${p.name} ${p.code}`.toLowerCase().includes(needle)).sort((a, b) => a.name.localeCompare(b.name));
+  }, [options, q]);
   const open = Boolean(anchor);
-  const item = (p: OaProject) => {
-    const selected = p._id === current._id;
-    return (
-      <MenuItem key={p._id} selected={selected} onClick={() => { close(); if (!selected) onSelect(p._id); }} sx={{ ...menuItemSx(selected), minWidth: 300 }}>
-        <RevChip>{p.revision || '—'}</RevChip>
-        <Box component="span" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</Box>
-        <Box component="span" sx={{ fontSize: 10.5, color: T.dm2, fontFamily: FONT_MONO, fontWeight: 400 }}>{p.code}</Box>
-        <Box component="span" sx={{ width: 12, flex: '0 0 12px', display: 'grid', placeItems: 'center' }}>{selected && <CheckIcon sx={{ fontSize: 13 }} />}</Box>
-      </MenuItem>
-    );
-  };
-  const head = (label: string) => (
-    <ListSubheader key={`h-${label}`} sx={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '.08em', color: T.dm2, lineHeight: '26px', pl: '12px', background: T.sf }}>
-      {label.toUpperCase()}
-    </ListSubheader>
-  );
   return (
     <>
       <Box
@@ -188,12 +148,12 @@ function ProjectMenu({ current, options, onSelect }: { current: OaProject; optio
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Select project"
+        aria-label="과제 선택"
         onClick={(e: React.MouseEvent<HTMLElement>) => setAnchor(e.currentTarget)}
         sx={{ ...navButtonSx(open), gap: '6px', flex: '0 1 auto', minWidth: 0, fontWeight: 700, color: NAV.white }}
       >
-        <Box component="span" sx={{ minWidth: 0, maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: '16px' }}>{current.name}</Box>
-        {current.revision && <RevChip onNav>{current.revision}</RevChip>}
+        <Box component="span" sx={{ minWidth: 0, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: '16px' }}>{current.name}</Box>
+        <RevChip onNav>{current.code}</RevChip>
         <Box component="span" aria-hidden sx={{ display: 'grid', color: open ? NAV.active : NAV.chevron, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}>
           <ChevronDownIcon sx={{ fontSize: 15 }} />
         </Box>
@@ -216,18 +176,24 @@ function ProjectMenu({ current, options, onSelect }: { current: OaProject; optio
               autoFocus
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search projects"
+              placeholder="과제 검색"
               sx={{ width: '100%', height: 28, fontSize: 12, pl: '28px', pr: '8px', border: `1px solid ${T.ln2}`, borderRadius: '4px', background: T.sf, '&.Mui-focused': { borderColor: T.pr } }}
             />
           </Box>
         </Box>
-        {same.length > 0 && head(current.name)}
-        {same.map(item)}
-        {others.length > 0 && head('Other projects')}
-        {others.map(item)}
+        {list.map((p) => {
+          const selected = p.slug === current.slug;
+          return (
+            <MenuItem key={p.slug} selected={selected} onClick={() => { close(); if (!selected) onSelect(p.slug); }} sx={{ ...menuItemSx(selected), minWidth: 320 }}>
+              <Box component="span" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</Box>
+              <Box component="span" sx={{ fontSize: 10.5, color: T.dm2, fontFamily: FONT_MONO, fontWeight: 400 }}>{p.code}</Box>
+              <Box component="span" sx={{ width: 12, flex: '0 0 12px', display: 'grid', placeItems: 'center' }}>{selected && <CheckIcon sx={{ fontSize: 13 }} />}</Box>
+            </MenuItem>
+          );
+        })}
         <Divider sx={{ my: '4px !important' }} />
         <MenuItem component={Link} to="/" onClick={close} sx={{ ...menuItemSx(), fontWeight: 600, color: T.pr }}>
-          All projects
+          과제 목록
           <ArrowRightIcon sx={{ fontSize: 13 }} aria-hidden />
         </MenuItem>
       </Menu>
@@ -235,30 +201,26 @@ function ProjectMenu({ current, options, onSelect }: { current: OaProject; optio
   );
 }
 
-/** 사용자 메뉴 — OA ProfileButton과 같은 모양. 초안은 Theme만 둔다(언어는 영어 UI 하나). */
+/** 사용자 — 이름과 로그인 정보만 보여 준다(HPC는 사용자 설정을 저장하지 않으므로 테마·언어 메뉴가 없다). */
 function ProfileButton() {
   const user = useAuth();
-  const { mode, setMode } = useThemeMode();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-  const [sub, setSub] = useState(false);
   const open = Boolean(anchorEl);
-  const close = () => { setAnchorEl(null); setSub(false); };
   return (
     <>
       <Box
         component="button"
         type="button"
         onClick={(e: React.MouseEvent<HTMLElement>) => setAnchorEl(e.currentTarget)}
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-expanded={open}
-        title={user.department}
         sx={{
           display: 'inline-flex', alignItems: 'center', gap: '6px', height: 32, px: '8px', flex: '0 0 auto', borderRadius: '4px', border: 'none', cursor: 'pointer',
           fontFamily: 'inherit', background: open ? NAV.activeBg : 'transparent', transition: 'background-color .15s', '&:hover': { background: open ? NAV.activeBg : NAV.hoverBg },
         }}
       >
         <Box component="span" aria-hidden sx={{ display: 'grid', color: NAV.icon }}><PersonIcon sx={{ fontSize: 16 }} /></Box>
-        <Box component="span" sx={{ fontSize: 12, fontWeight: 500, color: NAV.userName, maxWidth: 100, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <Box component="span" sx={{ fontSize: 12, fontWeight: 500, color: NAV.userName, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {user.name}
         </Box>
         <Box component="span" aria-hidden sx={{ display: 'grid', color: open ? NAV.active : NAV.userChevron }}><ChevronDownIcon sx={{ fontSize: 14 }} /></Box>
@@ -266,27 +228,15 @@ function ProfileButton() {
       <Popover
         open={open}
         anchorEl={anchorEl}
-        onClose={close}
+        onClose={() => setAnchorEl(null)}
         transitionDuration={0}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        slotProps={{ root: menuRootSlotProps, paper: { sx: { ...menuPaperSx, width: 170, py: '4px', overflow: 'visible' } } }}
+        slotProps={{ root: menuRootSlotProps, paper: { sx: { ...menuPaperSx, width: 220, p: '10px 12px' } } }}
       >
-        <Box role="menu" sx={{ position: 'relative' }} onMouseLeave={() => setSub(false)}>
-          <Box role="menuitem" onMouseEnter={() => setSub(true)} onClick={() => setSub((v) => !v)} sx={{ ...menuItemSx(sub), justifyContent: 'space-between' }}>
-            Theme
-            <ChevronRightIcon sx={{ fontSize: 14 }} />
-          </Box>
-          {sub && (
-            <Box sx={{ position: 'absolute', right: '100%', top: 0, mr: '4px', width: 120, py: '4px', ...menuPaperSx, mt: 0 }}>
-              {(['light', 'dark'] as const).map((m) => (
-                <Box key={m} role="menuitem" onClick={() => { setMode(m); close(); }} sx={menuItemSx(mode === m)}>
-                  {m === 'light' ? 'Light' : 'Dark'}
-                </Box>
-              ))}
-            </Box>
-          )}
-        </Box>
+        <Box sx={{ fontSize: 13, fontWeight: 700, color: T.tx }}>{user.name}</Box>
+        <Box sx={{ fontSize: 11.5, color: T.dm, fontFamily: FONT_MONO, mt: '2px' }}>{user.unixId}</Box>
+        {user.dept && <Box sx={{ fontSize: 11.5, color: T.dm, mt: '2px' }}>{user.dept}</Box>}
       </Popover>
     </>
   );

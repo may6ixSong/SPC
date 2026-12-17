@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type {
-  Constants, DbsCheckResult, LibertyConfig, LibertySetting, PinSettings, PortPin, Step1Result, VoltageCondition,
+  Constants, DbsCheckResult, LibertyConfig, LibertySetting, PinSettings, PortPin, SavedConfigSummary, Step1Result, VoltageCondition,
 } from '@/api/liberty/types';
 
 /**
@@ -22,7 +22,7 @@ const DEFAULT_CONSTANTS: Constants = {
 };
 const DEFAULT_PINS: PinSettings = {
   dbs_output_pin: '', power_down_function: '', timing_sense: 'non_unate', timing_type: 'combinational',
-  dbs_transfer_type: 'serial', dbs_serial_cluster_mode: 'one', dbs_num_col: {}, dbs_serial_layout: {},
+  dbs_transfer_type: 'serial', dbs_serial_cluster_mode: 'single', dbs_num_col: {}, dbs_serial_layout: {},
   virtual_power: '', enable_signal: '', vp_switch_function: '', vp_pg_function: '',
   power_down_signal: '', rise_power: '30000000.0000', fall_power: '0.0', when: '1',
 };
@@ -51,10 +51,26 @@ export function mergeConfig(raw: Partial<LibertyConfig> | null | undefined): Lib
     constants: { ...d.constants, ...raw.constants },
     pins: { ...d.pins, ...raw.pins },
     output_path: raw.output_path ?? '',
+    source: raw.source,
   };
 }
 
 export type StepNo = 1 | 2 | 3 | 4;
+
+/** 저장 여부 비교용 — 화면 전용 필드(source)는 빼고 비교한다. */
+export function snapshotOf(cfg: LibertyConfig) {
+  const { source: _s, ...rest } = cfg;
+  return JSON.stringify(rest);
+}
+
+/** 브라우저 임시 저장(새로고침해도 입력이 남도록) — 서버 저장과 별개, 사용자·과제별. */
+const draftKey = (user: string, project: string) => `siren-hpc.liberty.draft.${user}.${project}`;
+export function readDraft(user: string, project: string): { config: LibertyConfig; loadedConfig: SavedConfigSummary | null; savedSnapshot: string | null } | null {
+  try { const raw = localStorage.getItem(draftKey(user, project)); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+export function writeDraft(user: string, project: string, d: { config: LibertyConfig; loadedConfig: SavedConfigSummary | null; savedSnapshot: string | null }) {
+  try { localStorage.setItem(draftKey(user, project), JSON.stringify(d)); } catch { /* 용량 초과 등은 무시 */ }
+}
 
 interface State {
   projectId: string | null;
@@ -66,11 +82,19 @@ interface State {
   step1: Step1Result | null;
   ports: PortPin[];
   dbsCheck: DbsCheckResult | null;
+  /** 지금 화면에 불러온 저장 config(HPC DB). 새로 시작했거나 파일에서 Import했으면 null */
+  loadedConfig: SavedConfigSummary | null;
+  /** 마지막으로 저장/불러온 시점의 설정(JSON) — 지금 설정과 다르면 "저장 안 된 변경" */
+  savedSnapshot: string | null;
   /** 지금 생성 중/끝난 job id(Step4) */
   generateJobId: string | null;
   convertJobId: string | null;
 
-  load: (projectId: string, cfg: LibertyConfig) => void;
+  load: (projectId: string, cfg: LibertyConfig, loaded?: SavedConfigSummary | null) => void;
+  /** 불러오기/Import로 설정을 통째로 바꾼다 — 검증은 처음부터 다시(Step1로) */
+  replaceConfig: (cfg: LibertyConfig, loaded: SavedConfigSummary | null) => void;
+  /** 저장(덮어쓰기·새로 저장) 성공 */
+  markSaved: (loaded: SavedConfigSummary) => void;
   setStep: (s: StepNo) => void;
   patch: (fn: (c: LibertyConfig) => LibertyConfig) => void;
   setValidated: (s: 1 | 2 | 3, ok: boolean) => void;
@@ -91,10 +115,18 @@ export const useLiberty = create<State>((set) => ({
   dbsCheck: null,
   generateJobId: null,
   convertJobId: null,
+  loadedConfig: null,
+  savedSnapshot: null,
 
-  load: (projectId, config) => set({
+  load: (projectId, config, loaded = null) => set({
     projectId, config, loaded: true, step: 1, validated: { 1: false, 2: false, 3: false }, step1: null, dbsCheck: null, generateJobId: null, convertJobId: null,
+    loadedConfig: loaded, savedSnapshot: loaded ? snapshotOf(config) : null,
   }),
+  replaceConfig: (config, loaded) => set({
+    config, step: 1, validated: { 1: false, 2: false, 3: false }, step1: null, dbsCheck: null, generateJobId: null, convertJobId: null,
+    loadedConfig: loaded, savedSnapshot: loaded ? snapshotOf(config) : null,
+  }),
+  markSaved: (loaded) => set((s) => ({ loadedConfig: loaded, savedSnapshot: snapshotOf(s.config) })),
   setStep: (step) => set((s) => {
     // 앞 Step으로 돌아가면 그 Step은 다시 Validate(PyQt showEvent 규칙)
     if (step < s.step && step <= 3) return { step, validated: { ...s.validated, [step]: false }, ...(step === 3 ? { dbsCheck: null } : {}) };
@@ -107,3 +139,8 @@ export const useLiberty = create<State>((set) => ({
   setDbsCheck: (dbsCheck) => set({ dbsCheck }),
   setJobs: (j) => set((s) => ({ generateJobId: j.generateJobId !== undefined ? j.generateJobId : s.generateJobId, convertJobId: j.convertJobId !== undefined ? j.convertJobId : s.convertJobId })),
 }));
+
+/** 지금 화면 설정이 마지막 저장/불러오기와 다른가(불러온 config가 없으면 항상 true). */
+export function useIsDirty() {
+  return useLiberty((s) => s.savedSnapshot === null || s.savedSnapshot !== snapshotOf(s.config));
+}

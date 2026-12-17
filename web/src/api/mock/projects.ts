@@ -1,19 +1,20 @@
-import type { OaProject } from '../oaApi';
+import type { ProjectDto } from '../types';
 
-const DAY = 86_400_000;
-const iso = (d: number) => new Date(d).toISOString().slice(0, 10);
-function milestones(shiftDays = 0) {
-  const t = Date.now() + shiftDays * DAY;
-  const spans: [string, number, number][] = [['KO', -140, -112], ['ML1', -112, -84], ['AR', -84, -63], ['ML2', -63, -21], ['ML3', -21, 14],
-    ['MDR', 14, 35], ['ML4', 35, 70], ['FDR', 70, 91], ['MTO', 91, 112], ['Fab out', 112, 175]];
-  return spans.map(([name, a, b], i) => ({ id: `ms${i}`, name, start: iso(t + a * DAY), end: iso(t + b * DAY) }));
+/**
+ * 목업 과제 — HPC backend가 OA에서 읽어 와 주는 모양. 이름·코드는 가명이다.
+ * 멤버 판정은 backend 몫이라 화면 DTO에는 없다. 목업은 `members`를 따로 들고 판정만 흉내 낸다:
+ * 로그인 사용자(VITE_DEV_USER, 기본 sdp.op)는 앞의 세 과제의 멤버이고, 마지막 과제는 멤버가 아니다
+ * (목록에 안 보이고, 주소로 들어오면 403 화면).
+ */
+const at = '2026-09-01T09:00:00Z';
+export interface MockProject extends ProjectDto { members: string[] }
+
+export function mockProjects(me: string): MockProject[] {
+  const P = (slug: string, code: string, name: string, members: string[]): MockProject => ({ slug, code, name, createdAt: at, updatedAt: at, members });
+  return [
+    P('s5kjmbsp03-evt1', 'S5KJMBSP03', '50MP Mobile CIS EVT1', [me, 'jh.park', 'sy.lee']),
+    P('s5kjmbsp03-evt0', 'S5KJMBSP03', '50MP Mobile CIS EVT0', [me, 'jh.park', 'mk.choi']),
+    P('s5kgn5xa01-evt0', 'S5KGN5XA01', '200MP Flagship CIS EVT0', [me, 'mk.choi']),
+    P('s5kat8vb02-cs', 'S5KAT8VB02', '8MP Automotive CIS CS', ['mk.choi', 'sy.lee']),
+  ];
 }
-const depts = ['Analog', 'Digital', 'APS', 'PI/PD', 'Solution', 'PTE'].map((name, i) => ({ id: `d${i}`, name }));
-
-/** OA 개발 DB의 가이드 시나리오와 같은 과제들(가명) */
-export const MOCK_PROJECTS: OaProject[] = [
-  { _id: 'p-evt1', name: '50MP Mobile CIS', code: 'S5KJMBSP03', projectCode: 'S5KJMBS', verOpt: 'P03', revision: 'EVT1', status: 'ACTIVE', milestones: milestones(), departments: depts, mine: true },
-  { _id: 'p-evt0', name: '50MP Mobile CIS', code: 'S5KJMBSP03', projectCode: 'S5KJMBS', verOpt: 'P03', revision: 'EVT0', status: 'ACTIVE', milestones: milestones(-400), departments: depts, mine: true },
-  { _id: 'p-gn5', name: '200MP Flagship CIS', code: 'S5KGN5XA01', projectCode: 'S5KGN5X', verOpt: 'A01', revision: 'EVT0', status: 'ACTIVE', milestones: milestones(60), departments: depts.slice(0, 3), mine: true },
-  { _id: 'p-auto', name: '8MP Automotive CIS', code: 'S5KAT8VB02', projectCode: 'S5KAT8V', verOpt: 'B02', revision: 'CS', status: 'ACTIVE', milestones: milestones(30), departments: depts.slice(1, 4), mine: false },
-];
