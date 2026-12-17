@@ -20,6 +20,7 @@ SIREN HPC web (web/) ──HTTP──▶ SIREN HPC backend ──spawn──▶ 
 ```
 
 - 구성: [docs/architecture.md](docs/architecture.md)
+- **설계 결정 사항**: [docs/hpc-design-decisions.md](docs/hpc-design-decisions.md) — 바꾸지 않는 정책(권한·저장 위치·실행 기록·형식·성능)
 - **backend 가이드라인**: [docs/backend-guideline.md](docs/backend-guideline.md) — 원칙·인증·config DB·OA 실행 기록·파일시스템·에러
 - Liberty Generator API: [docs/liberty-generator-api.md](docs/liberty-generator-api.md)
 

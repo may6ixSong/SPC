@@ -10,7 +10,7 @@ Job/pipeline(OA의 Action과 연결되는 것)은 HPC에 해당 도구가 없어
 |---|---|
 | P1 | **HPC에는 사용자 DB가 없다.** 사람은 `userId`(= unixId, Knox ID)로만 남긴다. 이름·부서·메일은 DB에 저장하지 않는다. 화면의 이름·부서는 로그인 응답(SSO 클레임)에서만 온다. |
 | P2 | **설계 결과물은 DB에 저장하지 않는다.** `.lib`/`.db`/로그 파일은 사용자가 지정한 HPC 파일시스템 경로(Output Path)에만 생긴다. DB에는 **도구 설정(config)** 만 저장한다. |
-| P3 | **과제는 OA SIREN이 정본이다.** 과제 생성·수정·멤버 관리는 OA에서만 한다. HPC는 과제와 멤버십을 읽기만 한다(동기화 방식은 하네스 쪽에서 정한다 — OA→HPC 단방향). |
+| P3 | **과제는 OA SIREN이 정본이다.** 과제 생성·수정·멤버 관리는 OA에서만 한다. HPC는 과제·멤버십을 저장하지 않고 **OA에 묻는다**: `GET {OA}/hub/hpc/projects?userId=`, `GET {OA}/hub/hpc/projects/:slug/access?userId=`(OA 설계서 08장 §5.2, HPC 서비스 토큰). 60초까지 캐시해도 되지만 OA에 닿지 않으면 **거절**한다(권한을 넓히지 않는다). |
 | P4 | **과제 범위 API는 전부 멤버십을 검사한다.** `/projects/:slug/**` 요청마다 요청자가 그 과제의 멤버인지 보고, 아니면 `403 PROJECT_FORBIDDEN`. 과제 목록은 내가 멤버인 과제만 준다. 화면에서 숨기는 것은 편의일 뿐이다. |
 | P5 | HPC 응답에는 **멤버 목록·내 역할·과제 상태를 싣지 않는다**(화면에 보이지 않는다). 멤버 신청은 OA망에서 한다 — 화면은 403을 받으면 OA망 PC에서 `https://siren.samsungds.net/`로 신청하라고 안내한다. |
 | P6 | **실행 기록(action log)은 OA에 남긴다.** Generate를 누르면 HPC backend가 OA로 기록을 보낸다(§5). HPC DB에는 실행 이력을 두지 않는다(config 행에 마지막 Generate 시각·횟수 정도만). |
@@ -34,6 +34,8 @@ Job/pipeline(OA의 Action과 연결되는 것)은 HPC에 해당 도구가 없어
 | `GET /projects/:slug` | `ProjectDto` | 없으면 404 `PROJECT_NOT_FOUND`, 멤버가 아니면 403 `PROJECT_FORBIDDEN` |
 
 `ProjectSummaryDto = { slug, code, name, createdAt, updatedAt }` — 역할·상태·멤버·카운트는 없다(P5).
+두 API 모두 OA `GET /hub/hpc/projects?userId=` · `/hub/hpc/projects/:slug/access?userId=`를 불러 만든다(P3). `slug` = OA `{code}-{revision}` 소문자(예: `s5kjmbsp03-evt0`).
+실행 기록을 OA로 보낼 때는 slug가 아니라 OA 과제의 `code`와 `revision`을 그대로 쓴다.
 
 ## 4. Liberty Generator config 저장 (HPC DB)
 
@@ -89,30 +91,34 @@ Job/pipeline(OA의 Action과 연결되는 것)은 HPC에 해당 도구가 없어
    revision이 현재와 다르면 409 `CONFIG_STALE`. 화면은 저장 안 된 변경이 있으면 Generate 전에 저장(덮어쓰기/새 config)을 받는다.
 2. backend는 DB의 payload를 job 폴더에 `config.json`으로 쓰고 CLI를 띄운다:
    `liberty-gen generate --config <job>/config.json --out <output_path>`.
-3. **시작하자마자** OA로 실행 기록을 만든다(HPC backend → OA backend, 서버 간 호출). `.lib`만 만들고 `.db` 변환을 안 해도 기록은 남는다.
+3. **시작하자마자** OA로 실행 기록을 보낸다(HPC backend → OA api, 서버 간 호출, Service Manage의 HPC 서비스 토큰). `.lib`만 만들고 `.db` 변환을 안 해도 기록은 남는다.
+   계약은 OA 설계서 `docs/08-service-integration.md` §5.3이 정본이다.
 
 ```http
-POST {OA}/hub/events/tool-run
+POST {OA}/api/v1/hub/events/tool-run
+Authorization: Bearer <HPC 서비스 토큰>
 {
+  "hpcRunId": "job_mxqxbdy1",
   "tool": "liberty-generator",
-  "projectCode": "S5KJMBSP03", "projectSlug": "s5kjmbsp03-evt0",
+  "projectCode": "S5KJMBSP03", "projectRevision": "EVT0",
   "userId": "sdp.op",
-  "config": { "id": "cfg_…", "name": "…", "revision": 4 },
-  "hpcJobId": "job_…",
   "status": "started",
+  "config": { "id": "cfg_…", "name": "…", "revision": 4 },
+  "outputs": { "outputPath": "/home/…/OUTPUT" },
   "startedAt": "2026-12-17T02:11:46Z"
 }
-→ { "runId": "oarun_…" }
+→ 200 { "recorded": true, "runId": "<OA 기록 id>" }
 ```
 
-4. 단계가 끝날 때 같은 기록을 갱신한다: `PATCH {OA}/hub/events/tool-run/:runId`
-   - `.lib` 생성 끝: `{ status: "lib_done" | "failed", outputs: { libCount, outputPath }, finishedAt }`
-   - `.db` 변환 끝(했을 때만): `{ status: "db_done" | "db_failed", outputs: { dbCount } }`
+4. 상태가 바뀔 때마다 **같은 `hpcRunId`로 그 실행의 지금 모습 전체를 다시 보낸다**(멱등 upsert — PATCH가 아니다).
+   - `.lib` 생성 끝: `status: "lib_done"`(실패면 `"failed"`, `message`에 사유), `outputs.libCount`, `outputs.libFiles`, `libFinishedAt`
+   - `.db` 변환 끝(했을 때만): `status: "db_done" | "db_failed"`, `outputs.dbCount`, `outputs.dbFiles`, `dbFinishedAt`
+   - 상태는 `started → lib_done|failed → db_done|db_failed`로만 나아간다. 정의 안 된 키를 넣으면 400이다.
 5. OA 호출이 실패해도 생성은 멈추지 않는다. `Job.actionLog = { status: pending|sent|failed, oaRunId?, error? }`로 화면에 알리고,
-   backend가 나중에 다시 보낸다(재시도 큐).
+   backend가 나중에 다시 보낸다(재시도 큐 — upsert라 여러 번 보내도 한 건).
 6. 기록 내용에 설계 데이터(파일 내용)는 넣지 않는다 — 누가·언제·어느 과제·어느 config(rev)·몇 개를 만들었는지만.
 
-> OA 쪽(이 이벤트를 받아 저장하고 화면에서 보여 주는 부분)은 `SensorDesiginWorkflow`에서 따로 구현해야 한다.
+> OA 쪽(수신 API · 과제 권한 조회 API · Project Information의 Tool Usage 탭)은 `SensorDesiginWorkflow`에 구현돼 있다.
 
 ### Job API
 
